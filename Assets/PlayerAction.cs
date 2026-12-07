@@ -408,6 +408,9 @@ public class PlayerAction : NetworkBehaviour
             _playerAnimation.TriggerDiggingAnimation();
         }
 
+        // Efek camera shake saat mencangkul
+        EdenFarm.Effects.GameEffects.PlayDigCameraShake();
+
         // Minta sistem tilemap lahan untuk mencangkul petak tanah
         if (LahanManagerTilemap.Instance != null)
         {
