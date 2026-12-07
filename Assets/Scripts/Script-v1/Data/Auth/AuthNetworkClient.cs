@@ -53,6 +53,13 @@ namespace EdenFarm.Auth.Networking
         /// </summary>
         public void SendRegister(RegisterRequestDTO requestDto, Action<RegisterResponseDTO> onSuccess, Action<string> onFailure)
         {
+            if (EdenFarm.Core.DevFallbackConfig.DisableAuthentication || EdenFarm.Core.DevFallbackConfig.DisableDatabase)
+            {
+                EdenFarm.Core.DevFallbackConfig.LogFallback("AuthNetwork", "SendRegister dilewati (Mode Dev Offline).");
+                onFailure?.Invoke("Autentikasi/Database dinonaktifkan (Mode Dev Offline).");
+                return;
+            }
+
             StartCoroutine(PostJsonRoutine($"{BaseUrl}/api/register", requestDto.ToJson(), null, (jsonResponse) =>
             {
                 RegisterResponseDTO response = RegisterResponseDTO.FromJson(jsonResponse);
@@ -73,6 +80,13 @@ namespace EdenFarm.Auth.Networking
         /// </summary>
         public void SendLogin(LoginRequestDTO requestDto, Action<LoginResponseDTO> onSuccess, Action<string> onFailure)
         {
+            if (EdenFarm.Core.DevFallbackConfig.DisableAuthentication || EdenFarm.Core.DevFallbackConfig.DisableDatabase)
+            {
+                EdenFarm.Core.DevFallbackConfig.LogFallback("AuthNetwork", "SendLogin dilewati (Mode Dev Offline).");
+                onFailure?.Invoke("Autentikasi/Database dinonaktifkan (Mode Dev Offline).");
+                return;
+            }
+
             StartCoroutine(PostJsonRoutine($"{BaseUrl}/api/login", requestDto.ToJson(), null, (jsonResponse) =>
             {
                 LoginResponseDTO response = LoginResponseDTO.FromJson(jsonResponse);
@@ -93,6 +107,13 @@ namespace EdenFarm.Auth.Networking
         /// </summary>
         public void SendVerifySession(string token, Action<LoginResponseDTO> onSuccess, Action<string> onFailure)
         {
+            if (EdenFarm.Core.DevFallbackConfig.DisableAuthentication || EdenFarm.Core.DevFallbackConfig.DisableDatabase)
+            {
+                EdenFarm.Core.DevFallbackConfig.LogFallback("AuthNetwork", "SendVerifySession dilewati (Mode Dev Offline).");
+                onFailure?.Invoke("Autentikasi/Database dinonaktifkan (Mode Dev Offline).");
+                return;
+            }
+
             StartCoroutine(GetJsonRoutine($"{BaseUrl}/api/auth/verify", token, (jsonResponse) =>
             {
                 LoginResponseDTO response = LoginResponseDTO.FromJson(jsonResponse);
@@ -115,6 +136,13 @@ namespace EdenFarm.Auth.Networking
         /// </summary>
         public void SendLogout(string token, Action onCompleted = null)
         {
+            if (EdenFarm.Core.DevFallbackConfig.DisableAuthentication || EdenFarm.Core.DevFallbackConfig.DisableDatabase)
+            {
+                EdenFarm.Core.DevFallbackConfig.LogFallback("AuthNetwork", "SendLogout dilewati (Mode Dev Offline).");
+                onCompleted?.Invoke();
+                return;
+            }
+
             StartCoroutine(PostJsonRoutine($"{BaseUrl}/api/auth/logout", "{}", token, (res) =>
             {
                 onCompleted?.Invoke();

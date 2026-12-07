@@ -68,6 +68,15 @@ namespace EdenFarm.Auth.UI
 
         private void Start()
         {
+            if (EdenFarm.Core.DevFallbackConfig.DisableAuthentication)
+            {
+                EdenFarm.Core.DevFallbackConfig.LogFallback("Auth", "DisableAuthentication=true, melewati scene Auth menuju Lobby.");
+                SetInputInteractable(false);
+                ShowStatusMessage("Mode Dev Offline: Melewati autentikasi...");
+                UnityEngine.SceneManagement.SceneManager.LoadScene("Lobby");
+                return;
+            }
+
             BindButtonEvents();
             DetectPlayerStatusAndSetInitialState();
         }

@@ -57,6 +57,13 @@ namespace EdenFarm.Score.Networking
         /// </summary>
         public void SendSaveScore(SaveScoreRequestDTO requestDto, Action<SaveScoreResponseDTO> onSuccess, Action<string> onFailure)
         {
+            if (EdenFarm.Core.DevFallbackConfig.DisableDatabase)
+            {
+                EdenFarm.Core.DevFallbackConfig.LogFallback("ScoreNetwork", "SendSaveScore dilewati (Mode Dev Offline).");
+                onFailure?.Invoke("Database dinonaktifkan (Mode Dev Offline).");
+                return;
+            }
+
             string token = SessionManager.GetCurrentSession()?.token;
             string url = $"{BaseUrl}/api/score/save";
 
@@ -80,6 +87,13 @@ namespace EdenFarm.Score.Networking
         /// </summary>
         public void SendGetUserScore(int userId, Action<UserScoreResponseDTO> onSuccess, Action<string> onFailure)
         {
+            if (EdenFarm.Core.DevFallbackConfig.DisableDatabase)
+            {
+                EdenFarm.Core.DevFallbackConfig.LogFallback("ScoreNetwork", "SendGetUserScore dilewati (Mode Dev Offline).");
+                onFailure?.Invoke("Database dinonaktifkan (Mode Dev Offline).");
+                return;
+            }
+
             string token = SessionManager.GetCurrentSession()?.token;
             string url = $"{BaseUrl}/api/score/user/{userId}";
 
@@ -103,6 +117,13 @@ namespace EdenFarm.Score.Networking
         /// </summary>
         public void SendGetLeaderboard(Action<LeaderboardResponseDTO> onSuccess, Action<string> onFailure)
         {
+            if (EdenFarm.Core.DevFallbackConfig.DisableDatabase || EdenFarm.Core.DevFallbackConfig.DisableLeaderboard)
+            {
+                EdenFarm.Core.DevFallbackConfig.LogFallback("ScoreNetwork", "SendGetLeaderboard dilewati (Mode Dev Offline).");
+                onFailure?.Invoke("Leaderboard/Database dinonaktifkan (Mode Dev Offline).");
+                return;
+            }
+
             string token = SessionManager.GetCurrentSession()?.token;
             string url = $"{BaseUrl}/api/leaderboard";
 

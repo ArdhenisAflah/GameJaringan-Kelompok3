@@ -308,10 +308,18 @@ public class MainMenu : MonoBehaviour
 
     /// <summary>
     /// Dipanggil dari tombol Play/Lobby di Main Menu.
-    /// Mengarahkan alur pemain ke Auth terlebih dahulu sesuai flow arsitektur.
+    /// Mengarahkan alur pemain ke Auth terlebih dahulu, atau langsung ke Lobby jika DisableAuthentication aktif.
     /// </summary>
     public void MoveToLobby()
     {
+        if (EdenFarm.Core.DevFallbackConfig.DisableAuthentication)
+        {
+            string lobbyScene = !string.IsNullOrEmpty(namaSceneLobby) ? namaSceneLobby : "Lobby";
+            EdenFarm.Core.DevFallbackConfig.LogFallback("Auth", $"DisableAuthentication=true, langsung ke scene {lobbyScene}.");
+            SceneManager.LoadScene(lobbyScene);
+            return;
+        }
+
         // Alur resmi: MainMenu -> Auth -> Lobby
         MoveToAuth();
     }

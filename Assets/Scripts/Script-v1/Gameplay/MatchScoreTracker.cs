@@ -123,6 +123,20 @@ namespace EdenFarm.Score.Gameplay
         /// </summary>
         public void SubmitMatchScore(Action<SaveScoreResponseDTO> onCustomSuccess = null, Action<string> onCustomFailure = null)
         {
+            if (EdenFarm.Core.DevFallbackConfig.DisableDatabase)
+            {
+                EdenFarm.Core.DevFallbackConfig.LogFallback("Database", $"DisableDatabase=true, skor match ({matchScore}) hanya disimpan secara lokal.");
+                var fallbackResponse = new SaveScoreResponseDTO
+                {
+                    status = "success",
+                    message = "Mode Dev Offline: skor disimpan secara lokal.",
+                    addedScore = matchScore
+                };
+                onCustomSuccess?.Invoke(fallbackResponse);
+                OnScoreSubmittedSuccess?.Invoke(fallbackResponse);
+                return;
+            }
+
             var session = SessionManager.GetCurrentSession();
             int userId = session != null ? session.userId : 0;
 

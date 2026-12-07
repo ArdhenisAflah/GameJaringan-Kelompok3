@@ -58,7 +58,21 @@ public class LobbyUI : MonoBehaviour
             refreshListButton.onClick.AddListener(RefreshLobbyList);
 
         if (openLeaderboardButton != null)
-            openLeaderboardButton.onClick.AddListener(OnOpenLeaderboardClicked);
+        {
+            if (EdenFarm.Core.DevFallbackConfig.DisableLeaderboard)
+            {
+                openLeaderboardButton.gameObject.SetActive(false);
+            }
+            else
+            {
+                openLeaderboardButton.onClick.AddListener(OnOpenLeaderboardClicked);
+            }
+        }
+
+        if (EdenFarm.Core.DevFallbackConfig.DisableLeaderboard && EdenFarm.Score.UI.LeaderboardUIController.Instance != null)
+        {
+            EdenFarm.Score.UI.LeaderboardUIController.Instance.SetPanelVisible(false);
+        }
 
         if (startGameButton != null)
             startGameButton.onClick.AddListener(OnStartGameClicked);
@@ -101,6 +115,12 @@ public class LobbyUI : MonoBehaviour
 
     private void OnOpenLeaderboardClicked()
     {
+        if (EdenFarm.Core.DevFallbackConfig.DisableLeaderboard)
+        {
+            EdenFarm.Core.DevFallbackConfig.LogFallback("Leaderboard", "Leaderboard dinonaktifkan (Mode Dev Offline).");
+            return;
+        }
+
         if (EdenFarm.Score.UI.LeaderboardUIController.Instance != null)
         {
             EdenFarm.Score.UI.LeaderboardUIController.Instance.SetPanelVisible(true);
@@ -133,10 +153,10 @@ public class LobbyUI : MonoBehaviour
         if (lobbyBrowserPanel != null) lobbyBrowserPanel.SetActive(true);
         if (insideRoomPanel != null) insideRoomPanel.SetActive(false);
 
-        // Pastikan panel Leaderboard berdampingan aktif di browser view
+        // Pastikan panel Leaderboard berdampingan aktif di browser view (kecuali dinonaktifkan)
         if (EdenFarm.Score.UI.LeaderboardUIController.Instance != null)
         {
-            EdenFarm.Score.UI.LeaderboardUIController.Instance.SetPanelVisible(true);
+            EdenFarm.Score.UI.LeaderboardUIController.Instance.SetPanelVisible(!EdenFarm.Core.DevFallbackConfig.DisableLeaderboard);
         }
 
         RefreshLobbyList();

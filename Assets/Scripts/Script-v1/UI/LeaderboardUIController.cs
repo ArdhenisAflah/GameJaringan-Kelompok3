@@ -68,6 +68,13 @@ namespace EdenFarm.Score.UI
 
         private void Start()
         {
+            if (EdenFarm.Core.DevFallbackConfig.DisableLeaderboard)
+            {
+                EdenFarm.Core.DevFallbackConfig.LogFallback("Leaderboard", "DisableLeaderboard=true, menyembunyikan panel Leaderboard.");
+                SetPanelVisible(false);
+                return;
+            }
+
             if (tabLeaderboardButton != null) tabLeaderboardButton.onClick.AddListener(ShowLeaderboardTab);
             if (tabMyStatsButton != null) tabMyStatsButton.onClick.AddListener(ShowMyStatsTab);
             if (refreshButton != null) refreshButton.onClick.AddListener(RefreshCurrentTab);
@@ -137,6 +144,17 @@ namespace EdenFarm.Score.UI
         /// </summary>
         public void FetchLeaderboardData()
         {
+            if (EdenFarm.Core.DevFallbackConfig.DisableLeaderboard || EdenFarm.Core.DevFallbackConfig.DisableDatabase)
+            {
+                EdenFarm.Core.DevFallbackConfig.LogFallback("Leaderboard", "FetchLeaderboardData dilewati (Mode Dev Offline).");
+                if (leaderboardStatusText != null)
+                {
+                    leaderboardStatusText.gameObject.SetActive(true);
+                    leaderboardStatusText.text = "Leaderboard dinonaktifkan (Mode Dev Offline).";
+                }
+                return;
+            }
+
             if (leaderboardStatusText != null)
             {
                 leaderboardStatusText.gameObject.SetActive(true);
@@ -216,6 +234,13 @@ namespace EdenFarm.Score.UI
         /// </summary>
         public void FetchMyStatsData()
         {
+            if (EdenFarm.Core.DevFallbackConfig.DisableLeaderboard || EdenFarm.Core.DevFallbackConfig.DisableDatabase)
+            {
+                EdenFarm.Core.DevFallbackConfig.LogFallback("Leaderboard", "FetchMyStatsData dilewati (Mode Dev Offline).");
+                if (statPlayerNameText != null) statPlayerNameText.text = "Tamu (Mode Dev Offline)";
+                return;
+            }
+
             var session = SessionManager.GetCurrentSession();
             int userId = session != null ? session.userId : 0;
 
