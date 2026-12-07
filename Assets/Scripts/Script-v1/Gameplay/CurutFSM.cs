@@ -473,6 +473,10 @@ public class CurutFSM : NetworkBehaviour, IDamageable, IWiggleTriggerSource
 
         transform.position += knockbackDir * (knockbackForce * 0.15f);
         SetFacingDirection(knockbackDir.x > 0f);
+
+        GameJuice.JuiceTween.SquashAndStretch(this, transform, new Vector2(1.25f, 0.75f), 0.2f);
+        CameraSystem.PlayerCameraFollow.AddTrauma(0.2f);
+        GameJuice.FloatingTextManager.Show("Bonk!", transform.position, new Color(1f, 0.45f, 0.35f), 0.65f, 0.7f);
     }
 
     private void UpdateHitState(float dt)

@@ -130,6 +130,8 @@ namespace Farming
 
             // Kirim permintaan ke Server (Server-Authoritative)
             ServerPlant(targetPosition);
+            CameraSystem.PlayerCameraFollow.AddTrauma(0.12f);
+            GameJuice.FloatingTextManager.Show("Planted!", targetPosition, new Color(0.55f, 0.9f, 0.45f), 0.7f, 0.6f);
         }
 
         /// <summary>

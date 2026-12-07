@@ -115,6 +115,8 @@ namespace TruckOrder
             if (success)
             {
                 Debug.Log($"<color=green>[TruckInteraction]</color> {feedback}");
+                CameraSystem.PlayerCameraFollow.AddTrauma(0.25f);
+                GameJuice.FloatingTextManager.Show($"+{addedAmount} Delivered!", player.transform.position, new Color(1f, 0.85f, 0.25f), 0.9f, 0.9f);
             }
             else
             {
