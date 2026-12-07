@@ -138,6 +138,7 @@ namespace Farming
                 if (stageSprites[stage] != null)
                 {
                     spriteRenderer.sprite = stageSprites[stage];
+                    GameJuice.JuiceTween.SquashAndStretch(this, spriteRenderer.transform, new Vector2(1.22f, 0.82f), 0.22f);
                 }
             }
         }

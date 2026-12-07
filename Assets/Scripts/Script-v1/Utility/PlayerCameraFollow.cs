@@ -30,6 +30,13 @@ namespace CameraSystem
         [SerializeField] private Vector2 minBounds;
         [SerializeField] private Vector2 maxBounds;
 
+        [Header("Camera Shake (Game Juice)")]
+        [SerializeField] private float maxShakeOffset = 0.35f;
+        [SerializeField] private float traumaDecay = 2.5f;
+        [SerializeField] private float shakeFrequency = 25f;
+
+        private float _trauma;
+
         public Transform Target => target;
 
         private void Awake()
@@ -63,6 +70,25 @@ namespace CameraSystem
             {
                 transform.position = desiredPosition;
             }
+
+            if (_trauma > 0f)
+            {
+                float shake = _trauma * _trauma;
+                float seed = Time.time * shakeFrequency;
+                float offsetX = (Mathf.PerlinNoise(seed, 0f) * 2f - 1f) * maxShakeOffset * shake;
+                float offsetY = (Mathf.PerlinNoise(0f, seed) * 2f - 1f) * maxShakeOffset * shake;
+                transform.position += new Vector3(offsetX, offsetY, 0f);
+                _trauma = Mathf.Max(0f, _trauma - traumaDecay * Time.deltaTime);
+            }
+        }
+
+        /// <summary>
+        /// Menambahkan trauma untuk efek micro camera shake (nilai 0..1).
+        /// </summary>
+        public static void AddTrauma(float amount)
+        {
+            if (Instance == null) return;
+            Instance._trauma = Mathf.Clamp01(Instance._trauma + amount);
         }
 
         /// <summary>

@@ -159,6 +159,7 @@ namespace PlayerVisual
             {
                 _animator.SetTrigger(_pickTriggerHash);
             }
+            GameJuice.JuiceTween.SquashAndStretch(this, transform, new Vector2(1.18f, 0.85f), 0.18f);
         }
     }
 }
