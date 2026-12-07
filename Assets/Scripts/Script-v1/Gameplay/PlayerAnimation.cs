@@ -19,6 +19,7 @@ public class PlayerAnimation : NetworkBehaviour
     private static readonly int IsTanamHash = Animator.StringToHash("isTanam");
     private static readonly int IsWateringHash = Animator.StringToHash("isWatering");
     private static readonly int IsDiggingHash = Animator.StringToHash("isDigging");
+    private static readonly int ThrowHash = Animator.StringToHash("throw");
 
     // Sinkronisasi arah hadap kiri/kanan saat diam (Idle)
     private readonly SyncVar<bool> _isFacingLeft = new SyncVar<bool>();
@@ -229,6 +230,39 @@ public class PlayerAnimation : NetworkBehaviour
     private void ObserversPlayDigging()
     {
         PlayDigging();
+    }
+
+    /// <summary>
+    /// Memutar animasi membuang/melempar item (Throw) secara lokal dan menyinkronkannya ke seluruh client.
+    /// </summary>
+    public void TriggerThrowAnimation()
+    {
+        PlayThrow();
+        if (IsClientInitialized)
+        {
+            ServerPlayThrow();
+        }
+    }
+
+    private void PlayThrow()
+    {
+        if (_animator != null && _animator.runtimeAnimatorController != null)
+        {
+            _animator.ResetTrigger(ThrowHash);
+            _animator.SetTrigger(ThrowHash);
+        }
+    }
+
+    [ServerRpc]
+    private void ServerPlayThrow()
+    {
+        ObserversPlayThrow();
+    }
+
+    [ObserversRpc(ExcludeOwner = true)]
+    private void ObserversPlayThrow()
+    {
+        PlayThrow();
     }
 
     #endregion

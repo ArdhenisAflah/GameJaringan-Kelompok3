@@ -162,15 +162,21 @@ namespace SiloSystem
             }
         }
 
+        public void GetItemVisual(HarvestType type, ItemCategory category, out Sprite resolvedSprite, out Color resolvedTint)
+        {
+            LoadItemDatabaseIfNeeded();
+            Sprite cropSprite = GetSpriteForType(type);
+            resolvedSprite = cropSprite != null ? cropSprite : GetDefaultBoxSprite();
+            resolvedTint = cropSprite == null
+                ? (category == ItemCategory.Seed ? GetSeedColorForType(type) : GetColorForType(type))
+                : (category == ItemCategory.Seed ? new Color(0.8f, 1f, 0.8f, 1f) : Color.white);
+        }
+
         public void DisplayItem(HarvestType type, int quantity, ItemCategory category = ItemCategory.Crop)
         {
             _currentType = type;
 
-            Sprite cropSprite = GetSpriteForType(type);
-            Sprite resolvedSprite = cropSprite != null ? cropSprite : GetDefaultBoxSprite();
-            Color resolvedTint = cropSprite == null
-                ? (category == ItemCategory.Seed ? GetSeedColorForType(type) : GetColorForType(type))
-                : (category == ItemCategory.Seed ? new Color(0.8f, 1f, 0.8f, 1f) : Color.white);
+            GetItemVisual(type, category, out Sprite resolvedSprite, out Color resolvedTint);
 
             string resolvedLabel;
             Color resolvedLabelColor;

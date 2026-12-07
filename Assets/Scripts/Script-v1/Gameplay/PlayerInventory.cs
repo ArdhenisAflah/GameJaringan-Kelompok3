@@ -29,9 +29,34 @@ namespace SiloSystem
         public bool IsHoldingCrop => HasItem && heldItem.Value.category == ItemCategory.Crop;
         public bool IsHoldingSeed => HasItem && heldItem.Value.category == ItemCategory.Seed;
 
+        private Utility.PlayerInput _playerInput;
+        private PlayerAnimation _playerAnimation;
+        private PlayerController _playerController;
+        private PlayerHeldItemVisual _heldItemVisual;
+
         private void Awake()
         {
             heldItem.OnChange += HandleHeldItemChanged;
+            _playerInput = GetComponent<Utility.PlayerInput>();
+            _playerAnimation = GetComponent<PlayerAnimation>();
+            _playerController = GetComponent<PlayerController>();
+            _heldItemVisual = GetComponent<PlayerHeldItemVisual>();
+        }
+
+        private void Update()
+        {
+            if (!IsOwner) return;
+
+            if (_playerInput == null) _playerInput = GetComponent<Utility.PlayerInput>();
+            if (_playerAnimation == null) _playerAnimation = GetComponent<PlayerAnimation>();
+            if (_playerController == null) _playerController = GetComponent<PlayerController>();
+
+            if (_playerInput != null && _playerInput.IsInputEnabled && _playerInput.IsDropPressed && HasItem)
+            {
+                Vector2 throwDir = _playerController != null ? _playerController.FacingDirection : Vector2.down;
+                ServerRequestDiscardHeldItem(throwDir);
+                _playerAnimation?.TriggerThrowAnimation();
+            }
         }
 
         private void OnDestroy()
@@ -131,6 +156,39 @@ namespace SiloSystem
             // 3. Set benih ke tangan pemain
             ServerSetHeldItem(seedType, 1, ItemCategory.Seed);
             Debug.Log($"<color=green>[PlayerInventory]</color> Pemain {OwnerId} berhasil mengambil 1 benih {seedType} dari sumber benih!");
+        }
+
+        /// <summary>
+        /// ServerRpc: Membuang seluruh item yang sedang dipegang pemain (Server-Authoritative).
+        /// Perubahan SyncVar heldItem menyinkronkan tangan kosong, dan ObserversRpc memicu visual lempar + kedip + hancur di semua client.
+        /// </summary>
+        [ServerRpc]
+        public void ServerRequestDiscardHeldItem(Vector2 throwDirection)
+        {
+            if (!IsServerStarted || !HasItem) return;
+
+            HarvestType discardedType = HeldType;
+            ItemCategory discardedCategory = HeldCategory;
+            int discardedQty = HeldQuantity;
+
+            ServerClearHeldItem();
+            ObserversSpawnThrownItem(discardedType, discardedCategory, (Vector2)transform.position, throwDirection);
+            Debug.Log($"<color=orange>[PlayerInventory]</color> Pemain {OwnerId} membuang {discardedQty}x {discardedType}.");
+        }
+
+        [ObserversRpc]
+        private void ObserversSpawnThrownItem(HarvestType type, ItemCategory category, Vector2 origin, Vector2 throwDirection)
+        {
+            if (_heldItemVisual == null) _heldItemVisual = GetComponent<PlayerHeldItemVisual>();
+
+            Sprite sprite = null;
+            Color tint = Color.white;
+            if (_heldItemVisual != null)
+            {
+                _heldItemVisual.GetItemVisual(type, category, out sprite, out tint);
+            }
+
+            ThrownItemVisual.Spawn(sprite, tint, origin, throwDirection);
         }
     }
 }

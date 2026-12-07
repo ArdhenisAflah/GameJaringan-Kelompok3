@@ -18,6 +18,7 @@ namespace Utility
         [SerializeField] private KeyCode plantKey = KeyCode.E;
         [SerializeField] private KeyCode actionKey = KeyCode.Space;
         [SerializeField] private KeyCode interactKey = KeyCode.F;
+        [SerializeField] private KeyCode dropKey = KeyCode.Q;
         [SerializeField] private KeyCode toolEmptyKey = KeyCode.Alpha1;
         [SerializeField] private KeyCode toolHoeKey = KeyCode.Alpha2;
         [SerializeField] private KeyCode toolWaterKey = KeyCode.Alpha3;
@@ -34,6 +35,7 @@ namespace Utility
         public bool IsPlantPressed { get; private set; }
         public bool IsActionPressed { get; private set; }
         public bool IsInteractPressed { get; private set; }
+        public bool IsDropPressed { get; private set; }
 
         public bool IsToolEmptyPressed { get; private set; }
         public bool IsToolHoePressed { get; private set; }
@@ -46,6 +48,7 @@ namespace Utility
         public KeyCode PlantKey => plantKey;
         public KeyCode ActionKey => actionKey;
         public KeyCode InteractKey => interactKey;
+        public KeyCode DropKey => dropKey;
         public KeyCode ToolEmptyKey => toolEmptyKey;
         public KeyCode ToolHoeKey => toolHoeKey;
         public KeyCode ToolWaterKey => toolWaterKey;
@@ -73,6 +76,7 @@ namespace Utility
             IsPlantPressed = false;
             IsActionPressed = false;
             IsInteractPressed = false;
+            IsDropPressed = false;
             IsToolEmptyPressed = false;
             IsToolHoePressed = false;
             IsToolWaterPressed = false;
@@ -95,6 +99,7 @@ namespace Utility
             IsPlantPressed = Input.GetKeyDown(plantKey);
             IsActionPressed = Input.GetKeyDown(actionKey);
             IsInteractPressed = Input.GetKeyDown(interactKey);
+            IsDropPressed = Input.GetKeyDown(dropKey);
 
             // 3. Tombol Alat
             IsToolEmptyPressed = Input.GetKeyDown(toolEmptyKey);
