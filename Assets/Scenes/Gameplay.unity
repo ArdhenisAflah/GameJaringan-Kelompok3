@@ -88790,7 +88790,7 @@ MonoBehaviour:
   capacityText: {fileID: 1950000233}
   closeButton: {fileID: 1950000244}
   itemContainer: {fileID: 1950000261}
-  itemCardPrefab: {fileID: 0}
+  itemCardPrefab: {fileID: 1000000001, guid: 9f3a2b1c4d5e487a9c1b2d3e4f5a6b7c, type: 3}
   playerHandStatusText: {fileID: 1950000273}
   depositHeldItemButton: {fileID: 1950000284}
   feedbackText: {fileID: 1950000293}
