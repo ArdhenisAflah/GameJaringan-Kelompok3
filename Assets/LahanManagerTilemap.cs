@@ -357,6 +357,10 @@ public class LahanManagerTilemap : NetworkBehaviour
     public void MintaCangkul(Vector3 posisiTarget)
     {
         Vector3Int gridPos = WorldToCell(posisiTarget);
+        if (CanCangkulAt(gridPos))
+        {
+            CameraSystem.PlayerCameraFollow.AddTrauma(0.15f);
+        }
         Server_ProsesCangkul(gridPos);
     }
 
