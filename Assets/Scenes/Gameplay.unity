@@ -89515,12 +89515,12 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   followWorldTarget: 1
-  truckPromptPanel: {fileID: 0}
-  truckPromptText: {fileID: 0}
-  siloPromptPanel: {fileID: 0}
-  siloPromptText: {fileID: 0}
-  seedPromptPanel: {fileID: 0}
-  seedPromptText: {fileID: 0}
+  truckPromptPanel: {fileID: 395752040}
+  truckPromptText: {fileID: 958951989}
+  siloPromptPanel: {fileID: 724042881}
+  siloPromptText: {fileID: 1909741818}
+  seedPromptPanel: {fileID: 1934405530}
+  seedPromptText: {fileID: 1374376511}
 --- !u!1 &1950000101
 GameObject:
   m_ObjectHideFlags: 0
@@ -90004,15 +90004,15 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 9e1034d426834d9683648f383dfac430, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  panelRoot: {fileID: 0}
-  titleText: {fileID: 0}
-  capacityText: {fileID: 0}
-  closeButton: {fileID: 0}
-  itemContainer: {fileID: 0}
+  panelRoot: {fileID: 188994340}
+  titleText: {fileID: 863231669}
+  capacityText: {fileID: 1842624929}
+  closeButton: {fileID: 76075091}
+  itemContainer: {fileID: 181983562}
   itemCardPrefab: {fileID: 1000000001, guid: 9f3a2b1c4d5e487a9c1b2d3e4f5a6b7c, type: 3}
-  playerHandStatusText: {fileID: 0}
-  depositHeldItemButton: {fileID: 0}
-  feedbackText: {fileID: 0}
+  playerHandStatusText: {fileID: 129178467}
+  depositHeldItemButton: {fileID: 1591303973}
+  feedbackText: {fileID: 113337580}
   feedbackDuration: 3
   itemDatabase: []
 --- !u!1 &1950000301
