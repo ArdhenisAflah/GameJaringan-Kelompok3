@@ -1357,7 +1357,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &159666534
 RectTransform:
   m_ObjectHideFlags: 0
@@ -2598,7 +2598,8 @@ RectTransform:
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
-  m_Children: []
+  m_Children:
+  - {fileID: 1950000501}
   m_Father: {fileID: 1659124906}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
@@ -7659,6 +7660,36 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1001 &1950000500
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 817551082}
+    m_Modifications:
+    - target: {fileID: 444960303394919044, guid: 4e68643212ea5bd6e9c914efb2f0c313, type: 3}
+      propertyPath: m_Name
+      value: Card Lobby
+      objectReference: {fileID: 0}
+    - target: {fileID: 444960303394919044, guid: 4e68643212ea5bd6e9c914efb2f0c313, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 444960303394919045, guid: 4e68643212ea5bd6e9c914efb2f0c313, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 4e68643212ea5bd6e9c914efb2f0c313, type: 3}
+--- !u!224 &1950000501 stripped
+RectTransform:
+  m_CorrespondingSourceObject: {fileID: 444960303394919045, guid: 4e68643212ea5bd6e9c914efb2f0c313, type: 3}
+  m_PrefabInstance: {fileID: 1950000500}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0

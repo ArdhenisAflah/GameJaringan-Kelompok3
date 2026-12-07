@@ -9,7 +9,7 @@ using FishNet.Object;
 /// Mendukung multi-titik kemunculan (spawn points), batas maksimum tikus aktif,
 /// serta kompatibilitas penuh dengan server authority FishNet dan mode pengujian offline.
 /// </summary>
-public class RatSpawner : MonoBehaviour
+public class RatSpawner : NetworkBehaviour
 {
     [Header("Konfigurasi Prefab")]
     [Tooltip("Prefab Curut / Tikus yang akan di-spawn (harus memiliki komponen CurutFSM atau NetworkObject).")]
@@ -58,9 +58,19 @@ public class RatSpawner : MonoBehaviour
 
     public bool IsSpawning => _isSpawning;
 
+    public override void OnStartServer()
+    {
+        base.OnStartServer();
+        if (autoStart)
+        {
+            StartSpawning();
+        }
+    }
+
     private void Start()
     {
-        if (autoStart)
+        // Fallback hanya untuk mode offline murni (tanpa FishNet)
+        if (autoStart && !InstanceFinder.IsServerStarted && !InstanceFinder.IsClientStarted)
         {
             StartSpawning();
         }
@@ -128,6 +138,10 @@ public class RatSpawner : MonoBehaviour
     [ContextMenu("Spawn Rat Now")]
     public GameObject SpawnSingleRat()
     {
+        bool isServer = IsServerStarted || InstanceFinder.IsServerStarted;
+        bool isOffline = !InstanceFinder.IsServerStarted && !InstanceFinder.IsClientStarted;
+        if (!isServer && !isOffline) return null;
+
         if (ratPrefab == null)
         {
             Debug.LogWarning("<color=orange>[RatSpawner]</color> ratPrefab belum di-assign di Inspector!");

@@ -22,8 +22,11 @@ public class LobbyUI : MonoBehaviour
     [Header("Lobby List View")]
     [SerializeField] private Transform lobbyListContainer; // Parent with VerticalLayoutGroup
     [SerializeField] private LobbyItemCard lobbyCardPrefab; // The Card prefab
+    [SerializeField] private LobbyItemCard sceneCardTemplate; // Optional editable template in scene hierarchy
     [SerializeField] private Button refreshListButton;
     [SerializeField] private Button openLeaderboardButton;
+
+    private readonly List<LobbyItemCard> _spawnedCards = new List<LobbyItemCard>();
 
     [Header("Inside Room UI")]
     [SerializeField] private TextMeshProUGUI roomTitleText;
@@ -79,6 +82,16 @@ public class LobbyUI : MonoBehaviour
 
         if (leaveRoomButton != null)
             leaveRoomButton.onClick.AddListener(OnLeaveRoomClicked);
+
+        if (sceneCardTemplate == null && lobbyListContainer != null)
+        {
+            Transform tpl = lobbyListContainer.Find("Card Lobby");
+            if (tpl != null) sceneCardTemplate = tpl.GetComponent<LobbyItemCard>();
+        }
+        if (sceneCardTemplate != null)
+        {
+            sceneCardTemplate.gameObject.SetActive(false);
+        }
 
         if (lobby.Instance != null && lobby.Instance.IsAuthenticated)
         {
@@ -197,26 +210,30 @@ public class LobbyUI : MonoBehaviour
             return;
         }
 
-        // Clear existing cards
-        if (lobbyListContainer != null)
+        // Clear existing spawned cards (preserve sceneCardTemplate)
+        for (int i = 0; i < _spawnedCards.Count; i++)
         {
-            foreach (Transform child in lobbyListContainer)
+            if (_spawnedCards[i] != null)
             {
-                Destroy(child.gameObject);
+                Destroy(_spawnedCards[i].gameObject);
             }
         }
+        _spawnedCards.Clear();
 
         // Fetch lobbies
         List<Lobby> lobbies = await lobby.Instance.GetLobbiesList();
         if (lobbies == null) return;
 
         // Spawn a card for each active lobby
-        if (lobbyCardPrefab != null && lobbyListContainer != null)
+        LobbyItemCard template = sceneCardTemplate != null ? sceneCardTemplate : lobbyCardPrefab;
+        if (template != null && lobbyListContainer != null)
         {
             foreach (Lobby item in lobbies)
             {
-                LobbyItemCard card = Instantiate(lobbyCardPrefab, lobbyListContainer);
+                LobbyItemCard card = Instantiate(template, lobbyListContainer);
+                card.gameObject.SetActive(true);
                 card.Setup(item, OnJoinLobbyCardClicked);
+                _spawnedCards.Add(card);
             }
         }
     }
