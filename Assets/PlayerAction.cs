@@ -408,8 +408,9 @@ public class PlayerAction : NetworkBehaviour
             _playerAnimation.TriggerDiggingAnimation();
         }
 
-        // Efek camera shake saat mencangkul
+        // Efek camera shake & percikan tanah saat mencangkul
         EdenFarm.Effects.GameEffects.PlayDigCameraShake();
+        EdenFarm.Effects.GameEffects.SpawnBurstParticles(targetPos, new Color(0.55f, 0.35f, 0.18f, 1f), 10, 2.8f, 0.16f);
 
         // Minta sistem tilemap lahan untuk mencangkul petak tanah
         if (LahanManagerTilemap.Instance != null)
@@ -623,6 +624,7 @@ public class PlayerAction : NetworkBehaviour
             else if (IsServerStarted || !IsClientStarted)
             {
                 damageable.TakeDamage(attackDamage, GetComponent<NetworkObject>());
+                EdenFarm.Effects.GameEffects.PlayCameraShake(0.25f);
             }
         }
 
@@ -661,6 +663,7 @@ public class PlayerAction : NetworkBehaviour
             if (dist <= reachDistance + attackRadius + 1.2f)
             {
                 damageable.TakeDamage(attackDamage, GetComponent<NetworkObject>());
+                EdenFarm.Effects.GameEffects.PlayCameraShake(0.25f);
             }
             else
             {

@@ -81,6 +81,10 @@ namespace EdenFarm.Score.UI
 
             // Buka tab default dan muat data dari API backend
             ShowLeaderboardTab();
+            if (panelRoot != null)
+            {
+                EdenFarm.Effects.GameEffects.PlaySlideIn(panelRoot.GetComponent<RectTransform>(), 650f, 0.5f);
+            }
         }
 
         public void SetPanelVisible(bool visible)

@@ -740,7 +740,7 @@ AnimatorController:
     m_DefaultBool: 0
     m_Controller: {fileID: 9100000}
   - m_Name: throw
-    m_Type: 1
+    m_Type: 9
     m_DefaultFloat: 0
     m_DefaultInt: 0
     m_DefaultBool: 0
@@ -1288,7 +1288,6 @@ AnimatorStateMachine:
   - {fileID: 811361118903369482}
   - {fileID: -6476606330449990740}
   - {fileID: 9000000004}
-  - {fileID: -7280701403824408528}
   - {fileID: 7131304442355314213}
   m_EntryTransitions: []
   m_StateMachineTransitions: {}

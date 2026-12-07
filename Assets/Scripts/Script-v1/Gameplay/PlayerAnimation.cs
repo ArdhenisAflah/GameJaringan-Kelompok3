@@ -82,6 +82,10 @@ public class PlayerAnimation : NetworkBehaviour
     {
         if (_animator != null && _animator.runtimeAnimatorController != null)
         {
+            if (!_animator.GetBool(IsWalkingHash) && isMoving)
+            {
+                EdenFarm.Effects.GameEffects.SpawnBurstParticles(transform.position + new Vector3(0f, -0.3f, 0f), new Color(0.85f, 0.8f, 0.65f, 0.65f), 4, 1.2f, 0.1f);
+            }
             _animator.SetBool(IsWalkingHash, isMoving);
         }
 

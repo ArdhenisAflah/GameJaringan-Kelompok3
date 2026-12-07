@@ -27,6 +27,7 @@ public class LobbyUI : MonoBehaviour
     [SerializeField] private Button openLeaderboardButton;
 
     private readonly List<LobbyItemCard> _spawnedCards = new List<LobbyItemCard>();
+    private bool _hasPlayedEntryAnim = false;
 
     [Header("Inside Room UI")]
     [SerializeField] private TextMeshProUGUI roomTitleText;
@@ -83,6 +84,8 @@ public class LobbyUI : MonoBehaviour
         if (leaveRoomButton != null)
             leaveRoomButton.onClick.AddListener(OnLeaveRoomClicked);
 
+        ApplyLobbyUIJuice();
+
         if (sceneCardTemplate == null && lobbyListContainer != null)
         {
             Transform tpl = lobbyListContainer.Find("Card Lobby");
@@ -100,7 +103,11 @@ public class LobbyUI : MonoBehaviour
         else
         {
             // If panels exist, show browser in waiting state
-            if (lobbyBrowserPanel != null) lobbyBrowserPanel.SetActive(true);
+            if (lobbyBrowserPanel != null)
+            {
+                lobbyBrowserPanel.SetActive(true);
+                PlayBrowserEntryAnimation();
+            }
             if (insideRoomPanel != null) insideRoomPanel.SetActive(false);
         }
     }
@@ -161,9 +168,51 @@ public class LobbyUI : MonoBehaviour
         ShowBrowserPanel();
     }
 
+    private void ApplyLobbyUIJuice()
+    {
+        EdenFarm.Effects.GameEffects.AttachButtonJuice(createRoomButton);
+        EdenFarm.Effects.GameEffects.AttachButtonJuice(joinByCodeButton);
+        EdenFarm.Effects.GameEffects.AttachButtonJuice(refreshListButton);
+        EdenFarm.Effects.GameEffects.AttachButtonJuice(openLeaderboardButton);
+        EdenFarm.Effects.GameEffects.AttachButtonJuice(startGameButton);
+        EdenFarm.Effects.GameEffects.AttachButtonJuice(leaveRoomButton);
+
+        if (lobbyBrowserPanel != null)
+        {
+            Transform coverTitle = lobbyBrowserPanel.transform.Find("CoverTitle");
+            RectTransform floatTarget = coverTitle != null
+                ? coverTitle.GetComponent<RectTransform>()
+                : lobbyBrowserPanel.GetComponent<RectTransform>();
+            EdenFarm.Effects.GameEffects.StartUIFloatWave(floatTarget, 5f, 2.4f);
+        }
+
+        if (roomTitleText != null)
+        {
+            EdenFarm.Effects.GameEffects.StartUIFloatWave(roomTitleText.rectTransform, 4f, 2.2f);
+        }
+    }
+
+    private void PlayBrowserEntryAnimation()
+    {
+        if (_hasPlayedEntryAnim || lobbyBrowserPanel == null) return;
+        _hasPlayedEntryAnim = true;
+        EdenFarm.Effects.GameEffects.PlaySlideIn(lobbyBrowserPanel.GetComponent<RectTransform>(), -650f, 0.5f);
+    }
+
     private void ShowBrowserPanel()
     {
-        if (lobbyBrowserPanel != null) lobbyBrowserPanel.SetActive(true);
+        if (lobbyBrowserPanel != null)
+        {
+            lobbyBrowserPanel.SetActive(true);
+            if (!_hasPlayedEntryAnim)
+            {
+                PlayBrowserEntryAnimation();
+            }
+            else
+            {
+                EdenFarm.Effects.GameEffects.PlayPopIn(lobbyBrowserPanel.transform, 0.24f);
+            }
+        }
         if (insideRoomPanel != null) insideRoomPanel.SetActive(false);
 
         // Pastikan panel Leaderboard berdampingan aktif di browser view (kecuali dinonaktifkan)
@@ -178,7 +227,11 @@ public class LobbyUI : MonoBehaviour
     private void ShowInsideRoomPanel(string roomName, string code = "")
     {
         if (lobbyBrowserPanel != null) lobbyBrowserPanel.SetActive(false);
-        if (insideRoomPanel != null) insideRoomPanel.SetActive(true);
+        if (insideRoomPanel != null)
+        {
+            insideRoomPanel.SetActive(true);
+            EdenFarm.Effects.GameEffects.PlayPopIn(insideRoomPanel.transform, 0.24f);
+        }
 
         // Sembunyikan leaderboard saat sudah masuk room agar fokus pada ruang tunggu
         if (EdenFarm.Score.UI.LeaderboardUIController.Instance != null)

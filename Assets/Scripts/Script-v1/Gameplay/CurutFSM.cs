@@ -665,7 +665,7 @@ public class CurutFSM : NetworkBehaviour, IDamageable, IWiggleTriggerSource
 
     private void StartHitFlash()
     {
-        if (spriteRenderer == null) return;
+        if (spriteRenderer == null || !gameObject.activeInHierarchy || !enabled || IsDead) return;
         if (_hitFlashCoroutine != null) StopCoroutine(_hitFlashCoroutine);
         _hitFlashCoroutine = StartCoroutine(HitFlashRoutine(0.15f));
     }

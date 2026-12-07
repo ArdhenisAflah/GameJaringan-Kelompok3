@@ -78,7 +78,27 @@ namespace EdenFarm.Auth.UI
             }
 
             BindButtonEvents();
+            ApplyAuthUIJuice();
             DetectPlayerStatusAndSetInitialState();
+        }
+
+        private void ApplyAuthUIJuice()
+        {
+            EdenFarm.Effects.GameEffects.AttachButtonJuice(loginSubmitButton);
+            EdenFarm.Effects.GameEffects.AttachButtonJuice(switchToRegisterButton);
+            EdenFarm.Effects.GameEffects.AttachButtonJuice(registerSubmitButton);
+            EdenFarm.Effects.GameEffects.AttachButtonJuice(switchToLoginButton);
+
+            if (authTitleText != null)
+            {
+                EdenFarm.Effects.GameEffects.StartUIFloatWave(authTitleText.rectTransform, 4f, 2.3f);
+            }
+
+            Transform authCard = transform.Find("AuthCard");
+            if (authCard != null)
+            {
+                EdenFarm.Effects.GameEffects.PlaySlideIn(authCard.GetComponent<RectTransform>(), -650f, 0.5f);
+            }
         }
 
         /// <summary>
@@ -144,7 +164,11 @@ namespace EdenFarm.Auth.UI
 
             if (currentAuthState == AuthState.Login)
             {
-                if (loginPanelRoot != null) loginPanelRoot.SetActive(true);
+                if (loginPanelRoot != null)
+                {
+                    loginPanelRoot.SetActive(true);
+                    EdenFarm.Effects.GameEffects.PlayPopIn(loginPanelRoot.transform, 0.24f);
+                }
                 if (registerPanelRoot != null) registerPanelRoot.SetActive(false);
 
                 if (authTitleText != null) authTitleText.text = "MASUK KE EDEN FARM";
@@ -152,7 +176,11 @@ namespace EdenFarm.Auth.UI
             else
             {
                 if (loginPanelRoot != null) loginPanelRoot.SetActive(false);
-                if (registerPanelRoot != null) registerPanelRoot.SetActive(true);
+                if (registerPanelRoot != null)
+                {
+                    registerPanelRoot.SetActive(true);
+                    EdenFarm.Effects.GameEffects.PlayPopIn(registerPanelRoot.transform, 0.24f);
+                }
 
                 if (authTitleText != null) authTitleText.text = "DAFTAR AKUN BARU";
             }

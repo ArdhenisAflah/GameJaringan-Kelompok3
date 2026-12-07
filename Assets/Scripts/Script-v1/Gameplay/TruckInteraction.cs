@@ -115,6 +115,11 @@ namespace TruckOrder
             if (success)
             {
                 Debug.Log($"<color=green>[TruckInteraction]</color> {feedback}");
+                if (OrderSystem.Instance.ActiveTruck != null)
+                {
+                    EdenFarm.Effects.GameEffects.PunchScale(OrderSystem.Instance.ActiveTruck.transform, 0.14f, 0.22f);
+                    EdenFarm.Effects.GameEffects.SpawnFloatingText(OrderSystem.Instance.ActiveTruck.transform.position, $"+{addedAmount} Setor!", new Color(0.5f, 1f, 0.5f, 1f));
+                }
             }
             else
             {

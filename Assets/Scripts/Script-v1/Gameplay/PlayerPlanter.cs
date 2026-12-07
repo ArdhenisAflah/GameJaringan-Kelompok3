@@ -130,6 +130,7 @@ namespace Farming
 
             // Kirim permintaan ke Server (Server-Authoritative)
             ServerPlant(targetPosition);
+            EdenFarm.Effects.GameEffects.PlayPlantCameraShake();
         }
 
         /// <summary>
