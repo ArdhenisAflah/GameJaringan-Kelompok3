@@ -2,6 +2,7 @@ using System;
 using UnityEngine;
 using FishNet.Object;
 using TMPro;
+using EdenFarm.UI;
 
 namespace SiloSystem
 {
@@ -20,10 +21,11 @@ namespace SiloSystem
         [Tooltip("Jarak maksimal interaksi sebagai safety fallback selain collider trigger.")]
         [SerializeField] private float maxInteractionDistance = 2.5f;
 
-        [Header("Indikator Visual")]
-        [Tooltip("Objek petunjuk visual (misal teks '[O] Buka Silo') yang muncul saat pemain mendekat.")]
+        [Header("Indikator Visual (Opsional Override / Default ke InteractPromptCanvas)")]
+        [Tooltip("Opsional: override objek prompt manual jika tidak memakai InteractPromptCanvas.")]
         [SerializeField] private GameObject interactionPromptObj;
         [SerializeField] private TextMeshPro promptText;
+        [SerializeField] private Vector3 promptOffset = new Vector3(0f, 1.8f, 0f);
 
         [Header("Referensi Storage")]
         [SerializeField] private SiloStorage siloStorage;
@@ -49,40 +51,26 @@ namespace SiloSystem
             SetupInteractionPrompt();
         }
 
+        private void OnDisable()
+        {
+            if (_isLocalPlayerInRange)
+            {
+                _isLocalPlayerInRange = false;
+                _localPlayerTransform = null;
+                if (interactionPromptObj != null) interactionPromptObj.SetActive(false);
+                InteractPromptUI.Instance?.HideSiloPrompt();
+            }
+        }
+
         private void SetupInteractionPrompt()
         {
-            // Jika prompt belum dipasang di Inspector, buat indikator teks TextMeshPro world-space secara otomatis
-            if (interactionPromptObj == null)
-            {
-                interactionPromptObj = new GameObject("InteractionPrompt");
-                interactionPromptObj.transform.SetParent(transform, false);
-                interactionPromptObj.transform.localPosition = new Vector3(0f, 1.8f, 0f);
+            if (interactionPromptObj == null) return;
 
-                promptText = interactionPromptObj.AddComponent<TextMeshPro>();
-                promptText.text = "[O] Buka Silo";
-                promptText.fontSize = 4f;
-                promptText.alignment = TextAlignmentOptions.Center;
-                promptText.color = new Color(1f, 0.95f, 0.4f, 1f); // Kuning hangat
-                promptText.sortingOrder = 50;
-
-                // Pastikan prompt tidak aktif saat awal
-                interactionPromptObj.SetActive(false);
-            }
-            else if (promptText == null)
+            if (promptText == null)
             {
                 promptText = interactionPromptObj.GetComponentInChildren<TextMeshPro>();
             }
-
-            if (promptText != null)
-            {
-                var promptRenderer = promptText.GetComponent<MeshRenderer>();
-                if (promptRenderer != null)
-                {
-                    promptRenderer.sortingLayerName = "Pohon";
-                    promptRenderer.sortingOrder = 100;
-                }
-                promptText.sortingOrder = 100;
-            }
+            interactionPromptObj.SetActive(false);
         }
 
         private void Update()
@@ -162,6 +150,17 @@ namespace SiloSystem
                 interactionPromptObj.SetActive(inRange);
                 UpdatePromptText();
             }
+            else if (InteractPromptUI.Instance != null)
+            {
+                if (inRange)
+                {
+                    InteractPromptUI.Instance.ShowSiloPrompt(GetPromptLabel(), transform, promptOffset);
+                }
+                else
+                {
+                    InteractPromptUI.Instance.HideSiloPrompt();
+                }
+            }
 
             // Jika pemain menjauh saat Silo terbuka, otomatis tutup Silo
             if (!inRange && _isOpen)
@@ -229,11 +228,21 @@ namespace SiloSystem
             Debug.Log($"<color=yellow>[Silo]</color> Silo Ditutup.");
         }
 
+        private string GetPromptLabel()
+        {
+            return _isOpen ? $"[{interactKey}] Tutup Silo" : $"[{interactKey}] Buka Silo";
+        }
+
         private void UpdatePromptText()
         {
+            string label = GetPromptLabel();
             if (promptText != null)
             {
-                promptText.text = _isOpen ? $"[{interactKey}] Tutup Silo" : $"[{interactKey}] Buka Silo";
+                promptText.text = label;
+            }
+            else if (_isLocalPlayerInRange && InteractPromptUI.Instance != null)
+            {
+                InteractPromptUI.Instance.ShowSiloPrompt(label, transform, promptOffset);
             }
         }
 

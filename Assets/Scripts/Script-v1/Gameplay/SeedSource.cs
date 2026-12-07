@@ -2,6 +2,7 @@ using System;
 using UnityEngine;
 using FishNet.Object;
 using FishNet.Connection;
+using EdenFarm.UI;
 using SiloSystem;
 
 namespace Farming
@@ -36,9 +37,8 @@ namespace Farming
         [Header("Visual Prompt")]
         [Tooltip("Tampilkan prompt teks mengambang saat pemain mendekat.")]
         [SerializeField] private bool showPrompt = true;
+        [SerializeField] private Vector3 promptOffset = new Vector3(0f, 1.1f, 0f);
 
-        private GameObject _promptObj;
-        private TMPro.TextMeshPro _promptText;
         private bool _isLocalPlayerNear;
 
         public HarvestType SeedType => seedType;
@@ -48,51 +48,18 @@ namespace Farming
 
         public event Action<bool> OnPlayerProximityChanged;
 
-        private void Awake()
+        private void OnDisable()
         {
-            SetupPromptVisual();
+            if (_isLocalPlayerNear)
+            {
+                _isLocalPlayerNear = false;
+                InteractPromptUI.Instance?.HideSeedPrompt(transform);
+            }
         }
 
         private void Update()
         {
             CheckLocalPlayerProximity();
-        }
-
-        private void SetupPromptVisual()
-        {
-            if (!showPrompt) return;
-
-            Transform existing = transform.Find("SeedPromptAnchor");
-            if (existing != null)
-            {
-                _promptObj = existing.gameObject;
-            }
-            else
-            {
-                _promptObj = new GameObject("SeedPromptAnchor");
-                _promptObj.transform.SetParent(transform, false);
-                _promptObj.transform.localPosition = new Vector3(0f, 1.1f, 0f);
-            }
-
-            _promptText = _promptObj.GetComponent<TMPro.TextMeshPro>();
-            if (_promptText == null)
-            {
-                _promptText = _promptObj.AddComponent<TMPro.TextMeshPro>();
-            }
-
-            _promptText.fontSize = 2.4f;
-            _promptText.alignment = TMPro.TextAlignmentOptions.Center;
-            _promptText.color = new Color(1f, 0.95f, 0.4f, 1f);
-            var promptRenderer = _promptObj.GetComponent<MeshRenderer>();
-            if (promptRenderer != null)
-            {
-                promptRenderer.sortingLayerName = "Pohon";
-                promptRenderer.sortingOrder = 100;
-            }
-            _promptText.sortingOrder = 100;
-            _promptText.text = $"[{pickKey}] Ambil {seedName}";
-
-            _promptObj.SetActive(false);
         }
 
         private void CheckLocalPlayerProximity()
@@ -128,9 +95,15 @@ namespace Farming
 
         private void SetPromptActive(bool active)
         {
-            if (_promptObj != null)
+            if (!showPrompt || InteractPromptUI.Instance == null) return;
+
+            if (active)
             {
-                _promptObj.SetActive(active);
+                InteractPromptUI.Instance.ShowSeedPrompt($"[{pickKey}] Ambil {seedName}", transform, promptOffset);
+            }
+            else
+            {
+                InteractPromptUI.Instance.HideSeedPrompt(transform);
             }
         }
 

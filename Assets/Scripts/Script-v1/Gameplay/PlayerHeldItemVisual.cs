@@ -1,6 +1,8 @@
 using System.Collections.Generic;
 using UnityEngine;
 using TMPro;
+using FishNet.Object;
+using EdenFarm.UI;
 
 namespace SiloSystem
 {
@@ -37,7 +39,6 @@ namespace SiloSystem
                 playerInventory = GetComponent<PlayerInventory>();
             }
 
-            SetupVisualAnchor();
             LoadItemDatabaseIfNeeded();
         }
 
@@ -49,6 +50,21 @@ namespace SiloSystem
                 // Inisialisasi tampilan awal sesuai status heldItem saat ini
                 HandleHeldItemChanged(playerInventory.heldItem.Value);
             }
+        }
+
+        private void OnDisable()
+        {
+            if (ShouldUseCanvasUI())
+            {
+                HeldItemUI.Instance.HideItem();
+            }
+        }
+
+        private bool ShouldUseCanvasUI()
+        {
+            if (HeldItemUI.Instance == null) return false;
+            var netObj = GetComponent<NetworkObject>();
+            return netObj == null || netObj.IsOwner;
         }
 
         private void OnDestroy()
@@ -112,12 +128,14 @@ namespace SiloSystem
                 textObj.transform.SetParent(_anchorObj.transform, false);
             }
 
-            textObj.transform.localPosition = new Vector3(0.35f, -0.1f, 0f);
             _quantityText = textObj.GetComponent<TextMeshPro>();
             if (_quantityText == null)
             {
                 _quantityText = textObj.AddComponent<TextMeshPro>();
             }
+            _quantityText.rectTransform.pivot = new Vector2(0f, 0.5f);
+            _quantityText.rectTransform.sizeDelta = new Vector2(2f, 0.8f);
+            textObj.transform.localPosition = new Vector3(0.4f, -0.15f, 0f);
             _quantityText.fontSize = 2.5f;
             _quantityText.alignment = TextAlignmentOptions.Left;
             _quantityText.color = new Color(1f, 0.95f, 0.4f, 1f);
@@ -146,41 +164,48 @@ namespace SiloSystem
 
         public void DisplayItem(HarvestType type, int quantity, ItemCategory category = ItemCategory.Crop)
         {
+            _currentType = type;
+
+            Sprite cropSprite = GetSpriteForType(type);
+            Sprite resolvedSprite = cropSprite != null ? cropSprite : GetDefaultBoxSprite();
+            Color resolvedTint = cropSprite == null
+                ? (category == ItemCategory.Seed ? GetSeedColorForType(type) : GetColorForType(type))
+                : (category == ItemCategory.Seed ? new Color(0.8f, 1f, 0.8f, 1f) : Color.white);
+
+            string resolvedLabel;
+            Color resolvedLabelColor;
+            if (category == ItemCategory.Seed)
+            {
+                resolvedLabel = quantity > 1 ? $"Benih x{quantity}" : "Benih";
+                resolvedLabelColor = new Color(0.6f, 1f, 0.6f, 1f);
+            }
+            else
+            {
+                resolvedLabel = quantity > 1 ? $"x{quantity}" : "";
+                resolvedLabelColor = new Color(1f, 0.95f, 0.4f, 1f);
+            }
+
+            if (ShouldUseCanvasUI())
+            {
+                if (_anchorObj != null) _anchorObj.SetActive(false);
+                HeldItemUI.Instance.ShowItem(resolvedSprite, resolvedTint, resolvedLabel, resolvedLabelColor, transform, headOffset);
+                return;
+            }
+
             if (_anchorObj == null) SetupVisualAnchor();
 
-            _currentType = type;
             _anchorObj.SetActive(true);
 
-            // Tentukan Sprite dari item database atau fallback visual
-            Sprite cropSprite = GetSpriteForType(type);
             if (_itemSpriteRenderer != null)
             {
-                _itemSpriteRenderer.sprite = cropSprite;
-
-                // Jika sprite belum memiliki tekstur spesifik, berikan warna penanda
-                if (cropSprite == null)
-                {
-                    _itemSpriteRenderer.sprite = GetDefaultBoxSprite();
-                    _itemSpriteRenderer.color = category == ItemCategory.Seed ? GetSeedColorForType(type) : GetColorForType(type);
-                }
-                else
-                {
-                    _itemSpriteRenderer.color = category == ItemCategory.Seed ? new Color(0.8f, 1f, 0.8f, 1f) : Color.white;
-                }
+                _itemSpriteRenderer.sprite = resolvedSprite;
+                _itemSpriteRenderer.color = resolvedTint;
             }
 
             if (_quantityText != null)
             {
-                if (category == ItemCategory.Seed)
-                {
-                    _quantityText.text = quantity > 1 ? $"Benih x{quantity}" : "Benih";
-                    _quantityText.color = new Color(0.6f, 1f, 0.6f, 1f); // Hijau segar untuk benih
-                }
-                else
-                {
-                    _quantityText.text = quantity > 1 ? $"x{quantity}" : "";
-                    _quantityText.color = new Color(1f, 0.95f, 0.4f, 1f); // Kuning emas untuk panen
-                }
+                _quantityText.text = resolvedLabel;
+                _quantityText.color = resolvedLabelColor;
             }
         }
 
@@ -201,6 +226,10 @@ namespace SiloSystem
         public void ClearVisual()
         {
             _currentType = HarvestType.None;
+            if (ShouldUseCanvasUI())
+            {
+                HeldItemUI.Instance.HideItem();
+            }
             if (_anchorObj != null)
             {
                 _anchorObj.SetActive(false);

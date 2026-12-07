@@ -1,6 +1,6 @@
 using System;
 using UnityEngine;
-using TMPro;
+using EdenFarm.UI;
 using SiloSystem;
 
 namespace TruckOrder
@@ -24,54 +24,16 @@ namespace TruckOrder
 
         [SerializeField] private Vector3 promptOffset = new Vector3(-1.2f, 0f, 0f);
 
-        private GameObject _promptObj;
-        private TextMeshPro _promptText;
         private bool _isPlayerInRange = false;
 
         public event Action<bool> OnPlayerProximityChanged;
 
-        private void Awake()
+        private void OnDisable()
         {
-            SetupPromptVisual();
-        }
-
-        private void SetupPromptVisual()
-        {
-            if (!showPrompt) return;
-
-            Transform existing = transform.Find("TruckPromptAnchor");
-            if (existing != null)
+            if (_isPlayerInRange)
             {
-                _promptObj = existing.gameObject;
+                SetPromptActive(false);
             }
-            else
-            {
-                _promptObj = new GameObject("TruckPromptAnchor");
-                _promptObj.transform.SetParent(transform, false);
-                _promptObj.transform.localPosition = promptOffset;
-            }
-
-            _promptText = _promptObj.GetComponent<TextMeshPro>();
-            if (_promptText == null)
-            {
-                _promptText = _promptObj.AddComponent<TextMeshPro>();
-            }
-
-            _promptText.fontSize = 2.4f;
-            _promptText.alignment = TextAlignmentOptions.Center;
-            _promptText.color = new Color(1f, 0.95f, 0.4f, 1f);
-            
-            // Pastikan prompt teks berada di layer Karakter dengan order tinggi
-            var textRenderer = _promptObj.GetComponent<MeshRenderer>();
-            if (textRenderer != null)
-            {
-                textRenderer.sortingLayerName = "Karakter";
-                textRenderer.sortingOrder = 25;
-            }
-            _promptText.sortingOrder = 25;
-            _promptText.text = $"[{interactKey}] Masukkan Padi";
-
-            _promptObj.SetActive(false);
         }
 
         private void Update()
@@ -122,22 +84,27 @@ namespace TruckOrder
 
         private void UpdatePromptText(PlayerInventory player)
         {
-            if (_promptText == null) return;
+            if (!showPrompt || InteractPromptUI.Instance == null) return;
 
             HarvestType neededType = (OrderSystem.Instance != null && OrderSystem.Instance.ActiveOrder != null)
                 ? OrderSystem.Instance.ActiveOrder.ItemType
                 : HarvestType.Padi;
 
+            string msg;
             if (player != null && player.HasItem && player.HeldType == neededType && player.IsHoldingCrop)
             {
-                _promptText.text = $"[{interactKey}] Masukkan {neededType} ({player.HeldQuantity} di tangan)";
-                _promptText.color = new Color(0.6f, 1f, 0.5f, 1f); // Hijau siap setor
+                msg = $"<color=#99FF80>[{interactKey}] Masukkan {neededType} ({player.HeldQuantity} di tangan)</color>";
             }
             else
             {
-                _promptText.text = $"Bawa {neededType} ke Truk";
-                _promptText.color = new Color(1f, 0.75f, 0.3f, 1f); // Oranye peringatan
+                msg = $"<color=#FFBF4D>Bawa {neededType} ke Truk</color>";
             }
+
+            Transform target = (OrderSystem.Instance != null && OrderSystem.Instance.ActiveTruck != null)
+                ? OrderSystem.Instance.ActiveTruck.transform
+                : transform;
+
+            InteractPromptUI.Instance.ShowTruckPrompt(msg, target, promptOffset);
         }
 
         private void ExecuteInsert(PlayerInventory player)
@@ -158,9 +125,15 @@ namespace TruckOrder
         private void SetPromptActive(bool active)
         {
             _isPlayerInRange = active;
-            if (_promptObj != null)
+            if (!showPrompt || InteractPromptUI.Instance == null) return;
+
+            if (active)
             {
-                _promptObj.SetActive(active);
+                UpdatePromptText(GetLocalPlayerInventory());
+            }
+            else
+            {
+                InteractPromptUI.Instance.HideTruckPrompt();
             }
         }
 
