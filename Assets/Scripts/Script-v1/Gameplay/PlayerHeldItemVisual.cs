@@ -96,7 +96,8 @@ namespace SiloSystem
             {
                 _itemSpriteRenderer = _anchorObj.AddComponent<SpriteRenderer>();
             }
-            _itemSpriteRenderer.sortingOrder = 25; // Di atas kepala player
+            _itemSpriteRenderer.sortingLayerName = "Pohon";
+            _itemSpriteRenderer.sortingOrder = 50; // Di atas semua layer world, di bawah UI
 
             // TextMeshPro Quantity Tag (Kecil di samping ikon)
             Transform textChild = _anchorObj.transform.Find("QuantityTag");
@@ -120,7 +121,13 @@ namespace SiloSystem
             _quantityText.fontSize = 2.5f;
             _quantityText.alignment = TextAlignmentOptions.Left;
             _quantityText.color = new Color(1f, 0.95f, 0.4f, 1f);
-            _quantityText.sortingOrder = 26;
+            var quantityRenderer = textObj.GetComponent<MeshRenderer>();
+            if (quantityRenderer != null)
+            {
+                quantityRenderer.sortingLayerName = "Pohon";
+                quantityRenderer.sortingOrder = 51;
+            }
+            _quantityText.sortingOrder = 51;
 
             _anchorObj.SetActive(false);
         }

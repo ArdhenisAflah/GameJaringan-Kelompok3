@@ -83,7 +83,13 @@ namespace Farming
             _promptText.fontSize = 2.4f;
             _promptText.alignment = TMPro.TextAlignmentOptions.Center;
             _promptText.color = new Color(1f, 0.95f, 0.4f, 1f);
-            _promptText.sortingOrder = 30;
+            var promptRenderer = _promptObj.GetComponent<MeshRenderer>();
+            if (promptRenderer != null)
+            {
+                promptRenderer.sortingLayerName = "Pohon";
+                promptRenderer.sortingOrder = 100;
+            }
+            _promptText.sortingOrder = 100;
             _promptText.text = $"[{pickKey}] Ambil {seedName}";
 
             _promptObj.SetActive(false);
@@ -254,7 +260,8 @@ namespace Farming
             // Visual Sprite
             SpriteRenderer sr = obj.AddComponent<SpriteRenderer>();
             sr.sprite = GetDefaultBoxSprite();
-            sr.sortingOrder = 10;
+            sr.sortingLayerName = "Karakter";
+            sr.sortingOrder = 5;
 
             // 2D Physics Collider
             BoxCollider2D col = obj.AddComponent<BoxCollider2D>();
@@ -277,7 +284,13 @@ namespace Farming
             tagText.fontSize = 2.2f;
             tagText.alignment = TMPro.TextAlignmentOptions.Center;
             tagText.color = new Color(0.85f, 1f, 0.75f, 1f);
-            tagText.sortingOrder = 28;
+            var tagRenderer = tagObj.GetComponent<MeshRenderer>();
+            if (tagRenderer != null)
+            {
+                tagRenderer.sortingLayerName = "Pohon";
+                tagRenderer.sortingOrder = 95;
+            }
+            tagText.sortingOrder = 95;
 
             return obj;
         }

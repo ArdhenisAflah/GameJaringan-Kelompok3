@@ -72,6 +72,17 @@ namespace SiloSystem
             {
                 promptText = interactionPromptObj.GetComponentInChildren<TextMeshPro>();
             }
+
+            if (promptText != null)
+            {
+                var promptRenderer = promptText.GetComponent<MeshRenderer>();
+                if (promptRenderer != null)
+                {
+                    promptRenderer.sortingLayerName = "Pohon";
+                    promptRenderer.sortingOrder = 100;
+                }
+                promptText.sortingOrder = 100;
+            }
         }
 
         private void Update()
