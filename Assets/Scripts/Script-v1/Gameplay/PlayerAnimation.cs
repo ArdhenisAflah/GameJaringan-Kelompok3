@@ -20,6 +20,7 @@ public class PlayerAnimation : NetworkBehaviour
     private static readonly int IsWateringHash = Animator.StringToHash("isWatering");
     private static readonly int IsDiggingHash = Animator.StringToHash("isDigging");
     private static readonly int ThrowHash = Animator.StringToHash("throw");
+    private static readonly int IsAttackingHash = Animator.StringToHash("isAttacking");
 
     // Sinkronisasi arah hadap kiri/kanan saat diam (Idle)
     private readonly SyncVar<bool> _isFacingLeft = new SyncVar<bool>();
@@ -233,6 +234,7 @@ public class PlayerAnimation : NetworkBehaviour
     }
 
     /// <summary>
+
     /// Memutar animasi membuang/melempar item (Throw) secara lokal dan menyinkronkannya ke seluruh client.
     /// </summary>
     public void TriggerThrowAnimation()
@@ -263,6 +265,51 @@ public class PlayerAnimation : NetworkBehaviour
     private void ObserversPlayThrow()
     {
         PlayThrow();
+    }
+    /// Memutar animasi menyerang dengan Scythe secara lokal dan menyinkronkannya ke seluruh client.
+    /// </summary>
+    public void TriggerAttackAnimation()
+    {
+        PlayAttack();
+        if (IsClientInitialized)
+        {
+            ServerPlayAttack();
+        }
+    }
+
+    private void PlayAttack()
+    {
+        if (_animator != null && _animator.runtimeAnimatorController != null && HasAnimatorParameter(IsAttackingHash))
+        {
+            _animator.SetTrigger(IsAttackingHash);
+        }
+    }
+
+    private bool HasAnimatorParameter(int paramHash)
+    {
+        if (_animator == null) return false;
+        AnimatorControllerParameter[] parameters = _animator.parameters;
+        for (int i = 0; i < parameters.Length; i++)
+        {
+            if (parameters[i].nameHash == paramHash)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    [ServerRpc]
+    private void ServerPlayAttack()
+    {
+        ObserversPlayAttack();
+    }
+
+    [ObserversRpc(ExcludeOwner = true)]
+    private void ObserversPlayAttack()
+    {
+        PlayAttack();
+
     }
 
     #endregion

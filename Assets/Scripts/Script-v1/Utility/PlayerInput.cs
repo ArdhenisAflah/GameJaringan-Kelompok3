@@ -22,6 +22,7 @@ namespace Utility
         [SerializeField] private KeyCode toolEmptyKey = KeyCode.Alpha1;
         [SerializeField] private KeyCode toolHoeKey = KeyCode.Alpha2;
         [SerializeField] private KeyCode toolWaterKey = KeyCode.Alpha3;
+        [SerializeField] private KeyCode toolScytheKey = KeyCode.Alpha4;
 
         [Header("Bypass Shortcut (Testing)")]
         [SerializeField] private KeyCode bypassDigKey = KeyCode.Backslash;
@@ -40,6 +41,7 @@ namespace Utility
         public bool IsToolEmptyPressed { get; private set; }
         public bool IsToolHoePressed { get; private set; }
         public bool IsToolWaterPressed { get; private set; }
+        public bool IsToolScythePressed { get; private set; }
 
         public bool IsBypassDigPressed { get; private set; }
         public bool IsBypassWaterPressed { get; private set; }
@@ -52,6 +54,7 @@ namespace Utility
         public KeyCode ToolEmptyKey => toolEmptyKey;
         public KeyCode ToolHoeKey => toolHoeKey;
         public KeyCode ToolWaterKey => toolWaterKey;
+        public KeyCode ToolScytheKey => toolScytheKey;
         public KeyCode BypassDigKey => bypassDigKey;
         public KeyCode BypassWaterKey => bypassWaterKey;
         public KeyCode BypassGrassKey => bypassGrassKey;
@@ -80,6 +83,7 @@ namespace Utility
             IsToolEmptyPressed = false;
             IsToolHoePressed = false;
             IsToolWaterPressed = false;
+            IsToolScythePressed = false;
             IsBypassDigPressed = false;
             IsBypassWaterPressed = false;
             IsBypassGrassPressed = false;
@@ -105,6 +109,7 @@ namespace Utility
             IsToolEmptyPressed = Input.GetKeyDown(toolEmptyKey);
             IsToolHoePressed = Input.GetKeyDown(toolHoeKey);
             IsToolWaterPressed = Input.GetKeyDown(toolWaterKey);
+            IsToolScythePressed = Input.GetKeyDown(toolScytheKey);
 
             // 4. Bypass Dev Keys
             IsBypassDigPressed = Input.GetKeyDown(bypassDigKey);

@@ -1,10 +1,12 @@
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 using FishNet.Object;
+using EnemySystem;
 
 public class PlayerAction : NetworkBehaviour
 {
-    public enum TipeAlat { TanganKosong, Cangkul, AlatSiram }
+    public enum TipeAlat { TanganKosong, Cangkul, AlatSiram, Scythe }
     
     [Header("Status Tangan")]
     public TipeAlat alatDiTangan = TipeAlat.TanganKosong;
@@ -22,6 +24,7 @@ public class PlayerAction : NetworkBehaviour
     [SerializeField] private int gridSortingOrder = 50;
     [SerializeField] private Color highlightColorCangkul = new Color(1f, 0.85f, 0.2f, 0.85f);
     [SerializeField] private Color highlightColorSiram = new Color(0.2f, 0.75f, 1f, 0.85f);
+    [SerializeField] private Color highlightColorScythe = new Color(1f, 0.35f, 0.35f, 0.85f);
     [SerializeField] private Color highlightColorDefault = new Color(1f, 1f, 1f, 0.5f);
 
     [Header("Animasi & Durasi Aksi")]
@@ -29,6 +32,16 @@ public class PlayerAction : NetworkBehaviour
     [SerializeField] private float wateringDuration = 0.52f;
     [Tooltip("Durasi animasi mencangkul tanah sebelum pemain dapat bergerak kembali (detik).")]
     [SerializeField] private float diggingDuration = 0.35f;
+    [Tooltip("Durasi animasi menyerang dengan Scythe sebelum pemain dapat bergerak kembali (detik).")]
+    [SerializeField] private float attackDuration = 0.35f;
+
+    [Header("Aksi Menyerang (Scythe)")]
+    [Tooltip("Jumlah damage yang diberikan saat menyerang menggunakan Scythe.")]
+    [SerializeField] private int attackDamage = 1;
+    [Tooltip("Radius area serang di sekitar titik target depan pemain.")]
+    [SerializeField] private float attackRadius = 0.75f;
+    [Tooltip("Jeda minimal antar serangan Scythe setelah aksi selesai (detik).")]
+    [SerializeField] private float attackCooldown = 0.15f;
 
     private PlayerMovement _playerMovement;
     private PlayerAnimation _playerAnimation;
@@ -37,8 +50,12 @@ public class PlayerAction : NetworkBehaviour
     private GameObject _gridHighlightObj;
     private LineRenderer _gridLineRenderer;
     private bool _isActionLocked;
+    private float _nextAttackTime;
+    private TipeAlat _serverActiveTool = TipeAlat.TanganKosong;
+    private TipeAlat _lastSyncedTool = TipeAlat.TanganKosong;
     private Coroutine _wateringCoroutine;
     private Coroutine _diggingCoroutine;
+    private Coroutine _attackCoroutine;
 
     private void Awake()
     {
@@ -62,6 +79,12 @@ public class PlayerAction : NetworkBehaviour
             _diggingCoroutine = null;
         }
 
+        if (_attackCoroutine != null)
+        {
+            StopCoroutine(_attackCoroutine);
+            _attackCoroutine = null;
+        }
+
         if (_isActionLocked)
         {
             _isActionLocked = false;
@@ -77,9 +100,15 @@ public class PlayerAction : NetworkBehaviour
         base.OnStartClient();
 
         // Hanya buat in-game highlight pada client pemilik karakter
-        if (IsOwner && showGridHighlight)
+        if (IsOwner)
         {
-            SetupGridHighlighter();
+            _lastSyncedTool = alatDiTangan;
+            ServerSetActiveTool(alatDiTangan);
+
+            if (showGridHighlight)
+            {
+                SetupGridHighlighter();
+            }
         }
     }
 
@@ -157,19 +186,20 @@ public class PlayerAction : NetworkBehaviour
         {
             // Pastikan alat tidak aktif saat membawa barang
             alatDiTangan = TipeAlat.TanganKosong;
+            SyncActiveToolIfChanged();
 
             // Jika pemain mencoba menggunakan alat, berikan peringatan dan batalkan aksi
             bool attemptToolAction = _playerInput != null
                 ? (_playerInput.IsActionPressed || _playerInput.IsBypassDigPressed || _playerInput.IsBypassWaterPressed || _playerInput.IsBypassGrassPressed ||
-                   _playerInput.IsToolEmptyPressed || _playerInput.IsToolHoePressed || _playerInput.IsToolWaterPressed)
+                   _playerInput.IsToolEmptyPressed || _playerInput.IsToolHoePressed || _playerInput.IsToolWaterPressed || _playerInput.IsToolScythePressed)
                 : (Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.Backslash) || Input.GetKeyDown(KeyCode.RightBracket) || Input.GetKeyDown(KeyCode.LeftBracket) ||
-                   Input.GetKeyDown(KeyCode.Alpha1) || Input.GetKeyDown(KeyCode.Alpha2) || Input.GetKeyDown(KeyCode.Alpha3));
+                   Input.GetKeyDown(KeyCode.Alpha1) || Input.GetKeyDown(KeyCode.Alpha2) || Input.GetKeyDown(KeyCode.Alpha3) || Input.GetKeyDown(KeyCode.Alpha4));
 
             if (attemptToolAction)
             {
                 string itemTag = _playerInventory.IsHoldingSeed ? $"{_playerInventory.HeldType} [Benih]" : $"{_playerInventory.HeldType}";
                 string actionHint = _playerInventory.IsHoldingSeed ? "Tanam dengan [E] pada lahan garapan terlebih dahulu." : "Setor ke Silo terlebih dahulu.";
-                Debug.Log($"<color=orange>[PlayerAction]</color> Tangan sedang membawa '{itemTag}'! Tidak dapat mencangkul, menyiram, atau mengganti alat. {actionHint}");
+                Debug.Log($"<color=orange>[PlayerAction]</color> Tangan sedang membawa '{itemTag}'! Tidak dapat mencangkul, menyiram, menyerang, atau mengganti alat. {actionHint}");
             }
             return;
         }
@@ -210,11 +240,12 @@ public class PlayerAction : NetworkBehaviour
         }
 
         // ==========================================
-        // 2. GANTI ALAT CEPAT (Angka 1, 2, 3)
+        // 2. GANTI ALAT CEPAT (Angka 1, 2, 3, 4)
         // ==========================================
         bool toolEmpty = _playerInput != null ? _playerInput.IsToolEmptyPressed : Input.GetKeyDown(KeyCode.Alpha1);
         bool toolHoe = _playerInput != null ? _playerInput.IsToolHoePressed : Input.GetKeyDown(KeyCode.Alpha2);
         bool toolWater = _playerInput != null ? _playerInput.IsToolWaterPressed : Input.GetKeyDown(KeyCode.Alpha3);
+        bool toolScythe = _playerInput != null ? _playerInput.IsToolScythePressed : Input.GetKeyDown(KeyCode.Alpha4);
 
         if (toolEmpty)
         {
@@ -236,6 +267,13 @@ public class PlayerAction : NetworkBehaviour
             alatDiTangan = TipeAlat.AlatSiram;
             Debug.Log("[PlayerAction] Alat aktif: Alat Siram");
         }
+        else if (toolScythe)
+        {
+            alatDiTangan = TipeAlat.Scythe;
+            Debug.Log("[PlayerAction] Alat aktif: Scythe");
+        }
+
+        SyncActiveToolIfChanged();
 
         // ==========================================
         // 3. GUNAKAN ALAT (Tombol Space)
@@ -243,19 +281,26 @@ public class PlayerAction : NetworkBehaviour
         bool actionPressed = _playerInput != null ? _playerInput.IsActionPressed : Input.GetKeyDown(KeyCode.Space);
         if (actionPressed)
         {
-            if (LahanManagerTilemap.Instance == null)
-            {
-                Debug.LogWarning("[PlayerAction] LahanManagerTilemap belum ditemukan di scene!");
-                return;
-            }
-
             switch (alatDiTangan)
             {
                 case TipeAlat.Cangkul:
+                    if (LahanManagerTilemap.Instance == null)
+                    {
+                        Debug.LogWarning("[PlayerAction] LahanManagerTilemap belum ditemukan di scene!");
+                        return;
+                    }
                     ExecuteDiggingAction(targetPos);
                     break;
                 case TipeAlat.AlatSiram:
+                    if (LahanManagerTilemap.Instance == null)
+                    {
+                        Debug.LogWarning("[PlayerAction] LahanManagerTilemap belum ditemukan di scene!");
+                        return;
+                    }
                     ExecuteWateringAction(targetPos);
+                    break;
+                case TipeAlat.Scythe:
+                    ExecuteAttackAction(targetPos);
                     break;
                 case TipeAlat.TanganKosong:
                     // Coba memanen tanaman jika ada tanaman matang di petak depan pemain
@@ -263,7 +308,7 @@ public class PlayerAction : NetworkBehaviour
                     {
                         break;
                     }
-                    Debug.Log("[PlayerAction] Tangan kosong! Tekan '2' untuk Cangkul, '3' untuk Alat Siram, atau dekati tanaman matang untuk memanen.");
+                    Debug.Log("[PlayerAction] Tangan kosong! Tekan '2' untuk Cangkul, '3' untuk Alat Siram, '4' untuk Scythe, atau dekati tanaman matang untuk memanen.");
                     break;
             }
         }
@@ -458,6 +503,169 @@ public class PlayerAction : NetworkBehaviour
         _wateringCoroutine = null;
     }
 
+    private void SyncActiveToolIfChanged()
+    {
+        if (IsClientInitialized && alatDiTangan != _lastSyncedTool)
+        {
+            _lastSyncedTool = alatDiTangan;
+            ServerSetActiveTool(alatDiTangan);
+        }
+    }
+
+    [ServerRpc]
+    private void ServerSetActiveTool(TipeAlat activeTool)
+    {
+        _serverActiveTool = activeTool;
+    }
+
+    /// <summary>
+    /// Validasi apakah aksi menyerang dapat dieksekusi (hanya valid ketika alat aktif adalah Scythe dan tangan tidak membawa barang).
+    /// </summary>
+    public bool CanAttack()
+    {
+        if (alatDiTangan != TipeAlat.Scythe)
+        {
+            Debug.Log("<color=orange>[PlayerAction]</color> Tidak dapat menyerang: Aksi menyerang hanya dapat dieksekusi ketika alat aktif adalah Scythe.");
+            return false;
+        }
+
+        if (_playerInventory != null && _playerInventory.HasItem)
+        {
+            Debug.Log("<color=orange>[PlayerAction]</color> Tidak dapat menyerang: Tangan sedang membawa barang.");
+            return false;
+        }
+
+        if (Time.time < _nextAttackTime)
+        {
+            return false;
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Menjalankan aksi menyerang (attack) menggunakan Scythe terhadap target IDamageable di depan pemain.
+    /// </summary>
+    public void ExecuteAttackAction(Vector3 targetPos)
+    {
+        if (_isActionLocked) return;
+
+        // Validasi: Aksi menyerang hanya bisa dieksekusi ketika alat yang sedang aktif adalah Scythe
+        if (!CanAttack()) return;
+
+        if (_attackCoroutine != null)
+        {
+            StopCoroutine(_attackCoroutine);
+        }
+        _attackCoroutine = StartCoroutine(AttackRoutine(targetPos));
+    }
+
+    private IEnumerator AttackRoutine(Vector3 targetPos)
+    {
+        _isActionLocked = true;
+
+        // Kunci pergerakan sesaat selama ayunan Scythe berlangsung
+        if (_playerMovement != null)
+        {
+            _playerMovement.SetMovementLocked(true);
+        }
+
+        // Picu animasi menyerang ke Animator lokal dan jaringan
+        if (_playerAnimation != null)
+        {
+            _playerAnimation.TriggerAttackAnimation();
+        }
+
+        // Deteksi target yang dapat diserang pada area ayunan Scythe
+        PerformAttackHitDetection(targetPos);
+
+        yield return new WaitForSeconds(attackDuration);
+
+        if (_playerMovement != null)
+        {
+            _playerMovement.SetMovementLocked(false);
+        }
+
+        _nextAttackTime = Time.time + attackCooldown;
+        _isActionLocked = false;
+        _attackCoroutine = null;
+    }
+
+    private void PerformAttackHitDetection(Vector3 targetPos)
+    {
+        if (alatDiTangan != TipeAlat.Scythe) return;
+
+        Collider2D[] hits = Physics2D.OverlapCircleAll(targetPos, attackRadius);
+        HashSet<IDamageable> damagedTargets = new HashSet<IDamageable>();
+        int hitCount = 0;
+
+        for (int i = 0; i < hits.Length; i++)
+        {
+            if (hits[i] == null) continue;
+
+            IDamageable damageable = hits[i].GetComponent<IDamageable>() ?? hits[i].GetComponentInParent<IDamageable>();
+            if (damageable == null || damageable.IsDead) continue;
+
+            Component targetComponent = damageable as Component;
+            if (targetComponent != null && targetComponent.gameObject == gameObject) continue;
+            if (!damagedTargets.Add(damageable)) continue;
+
+            hitCount++;
+            NetworkObject targetNob = targetComponent != null ? targetComponent.GetComponentInParent<NetworkObject>() : null;
+
+            if (IsClientInitialized && targetNob != null)
+            {
+                ServerRequestAttack(targetNob);
+            }
+            else if (IsServerStarted || !IsClientStarted)
+            {
+                damageable.TakeDamage(attackDamage, GetComponent<NetworkObject>());
+            }
+        }
+
+        if (hitCount > 0)
+        {
+            Debug.Log($"<color=red>[PlayerAction]</color> Serangan Scythe mengenai {hitCount} target!");
+        }
+        else
+        {
+            Debug.Log("[PlayerAction] Mengayunkan Scythe, tidak ada target di jangkauan.");
+        }
+    }
+
+    [ServerRpc]
+    private void ServerRequestAttack(NetworkObject targetNob)
+    {
+        TipeAlat activeTool = IsOwner ? alatDiTangan : _serverActiveTool;
+        if (activeTool != TipeAlat.Scythe)
+        {
+            Debug.LogWarning("[PlayerAction] Permintaan serang ditolak server: Alat aktif bukan Scythe.");
+            return;
+        }
+
+        if (_playerInventory != null && _playerInventory.HasItem)
+        {
+            Debug.LogWarning("[PlayerAction] Permintaan serang ditolak server: Pemain sedang membawa barang.");
+            return;
+        }
+
+        if (targetNob == null) return;
+
+        IDamageable damageable = targetNob.GetComponent<IDamageable>() ?? targetNob.GetComponentInChildren<IDamageable>();
+        if (damageable != null && !damageable.IsDead)
+        {
+            float dist = Vector2.Distance(transform.position, targetNob.transform.position);
+            if (dist <= reachDistance + attackRadius + 1.2f)
+            {
+                damageable.TakeDamage(attackDamage, GetComponent<NetworkObject>());
+            }
+            else
+            {
+                Debug.LogWarning($"[PlayerAction] Permintaan serang ditolak: Jarak terlalu jauh ({dist:F2} unit).");
+            }
+        }
+    }
+
     private bool TryHarvestPlantAt(Vector3 targetPos)
     {
         // 1. Cek via Physics2D Overlap di area petak depan
@@ -532,14 +740,27 @@ public class PlayerAction : NetworkBehaviour
         return new Vector3(snapX, snapY, 0f);
     }
 
+    private Color GetToolHighlightColor()
+    {
+        switch (alatDiTangan)
+        {
+            case TipeAlat.Cangkul:
+                return highlightColorCangkul;
+            case TipeAlat.AlatSiram:
+                return highlightColorSiram;
+            case TipeAlat.Scythe:
+                return highlightColorScythe;
+            default:
+                return highlightColorDefault;
+        }
+    }
+
     private void UpdateGridHighlighter(Vector3 center)
     {
         if (_gridLineRenderer == null || !_gridLineRenderer.enabled) return;
 
         // Pilih warna berdasarkan alat yang dipegang
-        Color activeColor = highlightColorDefault;
-        if (alatDiTangan == TipeAlat.Cangkul) activeColor = highlightColorCangkul;
-        else if (alatDiTangan == TipeAlat.AlatSiram) activeColor = highlightColorSiram;
+        Color activeColor = GetToolHighlightColor();
 
         _gridLineRenderer.startColor = activeColor;
         _gridLineRenderer.endColor = activeColor;
@@ -559,12 +780,15 @@ public class PlayerAction : NetworkBehaviour
         Vector3 targetPos = GetTargetWorldPosition();
         Vector3 cellCenter = GetTargetCellCenter(targetPos);
 
-        Color gizmoColor = highlightColorDefault;
-        if (alatDiTangan == TipeAlat.Cangkul) gizmoColor = highlightColorCangkul;
-        else if (alatDiTangan == TipeAlat.AlatSiram) gizmoColor = highlightColorSiram;
+        Color gizmoColor = GetToolHighlightColor();
 
         Gizmos.color = gizmoColor;
         Gizmos.DrawWireCube(cellCenter, new Vector3(0.96f, 0.96f, 0f));
         Gizmos.DrawLine(transform.position, cellCenter);
+
+        if (alatDiTangan == TipeAlat.Scythe)
+        {
+            Gizmos.DrawWireSphere(targetPos, attackRadius);
+        }
     }
 }
