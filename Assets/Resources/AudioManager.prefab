@@ -1,0 +1,91 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &100000
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 400000}
+  - component: {fileID: 11400000}
+  m_Layer: 0
+  m_Name: AudioManager
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &400000
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 100000}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 100000}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b62ce3ffa1f44cb4841805b3a9533803, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  bgmVolume: 0.5
+  sfxVolume: 0.8
+  uiSfxVolume: 0.75
+  isMuted: 0
+  fadeInDuration: 1.2
+  crossfadeDuration: 1.5
+  fadeOutDuration: 1
+  menuBgmClip: {fileID: 8300000, guid: 9e0e2ed81948342dcaf8cdbc78b6c6ad, type: 3}
+  gameplayBgmClip: {fileID: 8300000, guid: 82dad216897ff4878a4c9e33f6392e6b, type: 3}
+  alternateBgmClip: {fileID: 8300000, guid: 203f2eed51e814f0fb73af92d19078a9, type: 3}
+  keepCurrentBgmIfUnmapped: 1
+  playOnStart: 1
+  sceneBgmMappings:
+  - sceneName: MainMenu
+    bgmClip: {fileID: 8300000, guid: 9e0e2ed81948342dcaf8cdbc78b6c6ad, type: 3}
+    stopBgmOnEnter: 0
+  - sceneName: Auth
+    bgmClip: {fileID: 8300000, guid: 9e0e2ed81948342dcaf8cdbc78b6c6ad, type: 3}
+    stopBgmOnEnter: 0
+  - sceneName: Lobby
+    bgmClip: {fileID: 8300000, guid: 9e0e2ed81948342dcaf8cdbc78b6c6ad, type: 3}
+    stopBgmOnEnter: 0
+  - sceneName: Gameplay
+    bgmClip: {fileID: 8300000, guid: 82dad216897ff4878a4c9e33f6392e6b, type: 3}
+    stopBgmOnEnter: 0
+  - sceneName: GameplayBackup
+    bgmClip: {fileID: 8300000, guid: 82dad216897ff4878a4c9e33f6392e6b, type: 3}
+    stopBgmOnEnter: 0
+  uiHoverSfxClip: {fileID: 8300000, guid: c38704e40d9f0458f97d5e005b463399, type: 3}
+  uiClickSfxClip: {fileID: 8300000, guid: b9603d6ac0fe44856b58aead53eddb6c, type: 3}
+  openSiloSfxClip: {fileID: 8300000, guid: ee9f0263b0f3849f7aad41b2b3170ac3, type: 3}
+  takeSeedSfxClip: {fileID: 8300000, guid: ee9f0263b0f3849f7aad41b2b3170ac3, type: 3}
+  interactSfxClip: {fileID: 8300000, guid: ee9f0263b0f3849f7aad41b2b3170ac3, type: 3}
+  plantSfxClip: {fileID: 8300000, guid: 8d77cc14d4e0f40dbba548424257dfe1, type: 3}
+  hoeSfxClip: {fileID: 8300000, guid: a574f73afc3d4438bb0492ff0fb3fd99, type: 3}
+  scytheSfxClip: {fileID: 8300000, guid: f497d9526ece545e5a65e2f0f9cf9c8d, type: 3}
+  stepSfxClip: {fileID: 8300000, guid: cc9e743c82e584398a5ca6021bb89731, type: 3}
+  waterSfxClip: {fileID: 8300000, guid: 3bf673ee2ad3b4b4f9e85654f46c462a, type: 3}
+  autoDetectUiSfx: 1
+  initialSfxPoolSize: 12
+  maxSfxPoolSize: 24
+  minHearingDistance: 2.5
+  maxHearingDistance: 16
+  stereoPanSpread: 10
+  worldSfxPitchRange: {x: 0.95, y: 1.05}

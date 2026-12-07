@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using FishNet.Object;
 using EnemySystem;
+using EdenFarm.Audio;
 
 public class PlayerAction : NetworkBehaviour
 {
@@ -407,6 +408,10 @@ public class PlayerAction : NetworkBehaviour
         {
             _playerAnimation.TriggerDiggingAnimation();
         }
+        else
+        {
+            BroadcastActionSfx(SfxType.Hoe, transform.position);
+        }
 
         // Efek camera shake saat mencangkul
         EdenFarm.Effects.GameEffects.PlayDigCameraShake();
@@ -485,6 +490,10 @@ public class PlayerAction : NetworkBehaviour
         if (_playerAnimation != null)
         {
             _playerAnimation.TriggerWateringAnimation();
+        }
+        else
+        {
+            BroadcastActionSfx(SfxType.Water, transform.position);
         }
 
         // Minta sistem tilemap lahan untuk membasahi petak
@@ -577,6 +586,10 @@ public class PlayerAction : NetworkBehaviour
         if (_playerAnimation != null)
         {
             _playerAnimation.TriggerAttackAnimation();
+        }
+        else
+        {
+            BroadcastActionSfx(SfxType.Scythe, transform.position);
         }
 
         // Deteksi target yang dapat diserang pada area ayunan Scythe
@@ -714,12 +727,40 @@ public class PlayerAction : NetworkBehaviour
             if (dist <= reachDistance + 1.2f)
             {
                 plant.ServerHarvest(GetComponent<NetworkObject>());
+                ObserversPlayActionSfx((byte)SfxType.Interact, (Vector2)plant.transform.position);
             }
             else
             {
                 Debug.LogWarning($"[PlayerAction] Permintaan panen ditolak: Jarak terlalu jauh ({dist:F2} unit).");
             }
         }
+    }
+
+    private void BroadcastActionSfx(SfxType sfxType, Vector3 worldPos)
+    {
+        AudioManager.Instance?.PlayWorldSFX(sfxType, worldPos);
+        if (IsClientInitialized)
+        {
+            ServerBroadcastActionSfx((byte)sfxType, (Vector2)worldPos);
+        }
+    }
+
+    [ServerRpc]
+    private void ServerBroadcastActionSfx(byte sfxTypeByte, Vector2 worldPosition)
+    {
+        ObserversPlayActionSfxExcludeOwner(sfxTypeByte, worldPosition);
+    }
+
+    [ObserversRpc(ExcludeOwner = true)]
+    private void ObserversPlayActionSfxExcludeOwner(byte sfxTypeByte, Vector2 worldPosition)
+    {
+        AudioManager.Instance?.PlayWorldSFX((SfxType)sfxTypeByte, worldPosition);
+    }
+
+    [ObserversRpc]
+    private void ObserversPlayActionSfx(byte sfxTypeByte, Vector2 worldPosition)
+    {
+        AudioManager.Instance?.PlayWorldSFX((SfxType)sfxTypeByte, worldPosition);
     }
 
     public Vector3 GetTargetWorldPosition()

@@ -3,6 +3,7 @@ using UnityEngine;
 using FishNet.Object;
 using Farming.Placement;
 using SiloSystem;
+using EdenFarm.Audio;
 
 namespace Farming
 {
@@ -244,7 +245,14 @@ namespace Farming
 
             // 7. Konsumsi 1 benih dari tangan pemain (Server-Authoritative)
             _playerInventory.ServerConsumeHeldItem(1);
+            ObserversPlayPlantSfx(targetPosition);
             Debug.Log($"<color=green>[PlayerPlanter]</color> Pemain {OwnerId} berhasil menanam {plantedSeedType} di {targetPosition}. 1 benih telah dikonsumsi.");
+        }
+
+        [ObserversRpc]
+        private void ObserversPlayPlantSfx(Vector2 targetPosition)
+        {
+            AudioManager.Instance?.PlayWorldSFX(SfxType.Plant, targetPosition);
         }
 
         private void OnDrawGizmosSelected()

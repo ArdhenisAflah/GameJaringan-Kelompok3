@@ -4,6 +4,7 @@ using UnityEngine;
 using FishNet.Connection;
 using FishNet.Object;
 using FishNet.Object.Synchronizing;
+using EdenFarm.Audio;
 
 namespace SiloSystem
 {
@@ -239,6 +240,7 @@ namespace SiloSystem
                 playerInv.ServerConsumeHeldItem(transferAmount);
 
                 Debug.Log($"[SiloStorage API] Client {callerConn?.ClientId} berhasil menyetor {transferAmount} {type}. Sisa di Silo: {GetItemCount(type)}.");
+                ObserversPlaySiloSfx((byte)SfxType.Interact, (Vector2)transform.position, null);
                 Target_OnTransactionResult(callerConn, true, $"Berhasil menyetor {transferAmount} {type} ke Silo.", type, transferAmount);
             }
             finally
@@ -320,6 +322,7 @@ namespace SiloSystem
                 playerInv.ServerSetHeldItem(type, newPlayerQty);
 
                 Debug.Log($"[SiloStorage API] Client {callerConn?.ClientId} berhasil mengambil {actualAmount} {type}. Sisa di Silo: {GetItemCount(type)}.");
+                ObserversPlaySiloSfx((byte)SfxType.Interact, (Vector2)transform.position, null);
                 Target_OnTransactionResult(callerConn, true, $"Berhasil mengambil {actualAmount} {type}.", type, actualAmount);
             }
             finally
@@ -345,6 +348,19 @@ namespace SiloSystem
             }
 
             OnTransactionFeedback?.Invoke(success, message);
+        }
+
+        [ServerRpc(RequireOwnership = false)]
+        public void ServerBroadcastSiloSfx(byte sfxTypeByte, Vector2 worldPosition, NetworkObject excludedPlayerNob = null)
+        {
+            ObserversPlaySiloSfx(sfxTypeByte, worldPosition, excludedPlayerNob);
+        }
+
+        [ObserversRpc]
+        private void ObserversPlaySiloSfx(byte sfxTypeByte, Vector2 worldPosition, NetworkObject excludedPlayerNob)
+        {
+            if (excludedPlayerNob != null && excludedPlayerNob.IsOwner) return;
+            AudioManager.Instance?.PlayWorldSFX((SfxType)sfxTypeByte, worldPosition);
         }
     }
 }

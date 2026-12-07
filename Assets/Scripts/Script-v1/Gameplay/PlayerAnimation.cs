@@ -1,6 +1,7 @@
 using UnityEngine;
 using FishNet.Object;
 using FishNet.Object.Synchronizing;
+using EdenFarm.Audio;
 
 /// <summary>
 /// Komponen murni listener/receiver animasi karakter (Single Responsibility).
@@ -10,10 +11,15 @@ using FishNet.Object.Synchronizing;
 /// </summary>
 public class PlayerAnimation : NetworkBehaviour
 {
+    [Header("Pengaturan Audio Footstep")]
+    [Tooltip("Jeda waktu antar suara langkah kaki saat berjalan (detik).")]
+    [SerializeField] private float footstepInterval = 0.34f;
+
     private Animator _animator;
     private SpriteRenderer _spriteRenderer;
     private PlayerController _controller;
     private SiloSystem.PlayerInventory _inventory;
+    private float _footstepTimer;
 
     private static readonly int IsWalkingHash = Animator.StringToHash("isWalking");
     private static readonly int IsTanamHash = Animator.StringToHash("isTanam");
@@ -120,6 +126,28 @@ public class PlayerAnimation : NetworkBehaviour
                 }
             }
         }
+
+        UpdateFootstepAudio();
+    }
+
+    private void UpdateFootstepAudio()
+    {
+        bool isWalkingNow = IsOwner
+            ? (_controller != null && _controller.IsMoving && !_controller.IsMovementLocked)
+            : _isWalking.Value;
+
+        if (!isWalkingNow)
+        {
+            _footstepTimer = footstepInterval * 0.7f;
+            return;
+        }
+
+        _footstepTimer += Time.deltaTime;
+        if (_footstepTimer >= footstepInterval)
+        {
+            _footstepTimer = 0f;
+            AudioManager.Instance?.PlayWorldSFX(SfxType.Step, transform.position);
+        }
     }
 
     #region Network Server RPCs
@@ -183,6 +211,7 @@ public class PlayerAnimation : NetworkBehaviour
 
     private void PlayWatering()
     {
+        AudioManager.Instance?.PlayWorldSFX(SfxType.Water, transform.position);
         if (_animator != null && _animator.runtimeAnimatorController != null)
         {
             _animator.SetTrigger(IsWateringHash);
@@ -215,6 +244,7 @@ public class PlayerAnimation : NetworkBehaviour
 
     private void PlayDigging()
     {
+        AudioManager.Instance?.PlayWorldSFX(SfxType.Hoe, transform.position);
         if (_animator != null && _animator.runtimeAnimatorController != null)
         {
             _animator.SetTrigger(IsDiggingHash);
@@ -248,6 +278,7 @@ public class PlayerAnimation : NetworkBehaviour
 
     private void PlayThrow()
     {
+        AudioManager.Instance?.PlayWorldSFX(SfxType.Interact, transform.position);
         if (_animator != null && _animator.runtimeAnimatorController != null)
         {
             _animator.ResetTrigger(ThrowHash);
@@ -279,6 +310,7 @@ public class PlayerAnimation : NetworkBehaviour
 
     private void PlayAttack()
     {
+        AudioManager.Instance?.PlayWorldSFX(SfxType.Scythe, transform.position);
         if (_animator != null && _animator.runtimeAnimatorController != null && HasAnimatorParameter(IsAttackingHash))
         {
             _animator.SetTrigger(IsAttackingHash);

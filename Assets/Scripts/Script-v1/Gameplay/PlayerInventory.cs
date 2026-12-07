@@ -2,6 +2,7 @@ using System;
 using UnityEngine;
 using FishNet.Object;
 using FishNet.Object.Synchronizing;
+using EdenFarm.Audio;
 
 namespace SiloSystem
 {
@@ -155,7 +156,14 @@ namespace SiloSystem
 
             // 3. Set benih ke tangan pemain
             ServerSetHeldItem(seedType, 1, ItemCategory.Seed);
+            ObserversPlayInventorySfx((byte)SfxType.TakeSeed, sourcePosition);
             Debug.Log($"<color=green>[PlayerInventory]</color> Pemain {OwnerId} berhasil mengambil 1 benih {seedType} dari sumber benih!");
+        }
+
+        [ObserversRpc]
+        private void ObserversPlayInventorySfx(byte sfxTypeByte, Vector2 worldPosition)
+        {
+            AudioManager.Instance?.PlayWorldSFX((SfxType)sfxTypeByte, worldPosition);
         }
 
         /// <summary>

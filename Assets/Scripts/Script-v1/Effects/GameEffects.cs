@@ -12,9 +12,9 @@ namespace EdenFarm.Effects
         /// <summary>
         /// Memicu efek camera shake saat pemain mencangkul tanah.
         /// </summary>
-        public static void PlayDigCameraShake(float trauma = DefaultDigTrauma)
+        public static void PlayDigCameraShake(float _trauma = DefaultDigTrauma)
         {
-            PlayerCameraFollow.AddTrauma(trauma);
+            PlayerCameraFollow.AddTrauma(_trauma);
         }
     }
 }

@@ -4,6 +4,7 @@ using FishNet;
 using FishNet.Object;
 using FishNet.Object.Synchronizing;
 using SiloSystem;
+using EdenFarm.Audio;
 
 namespace TruckOrder
 {
@@ -319,6 +320,12 @@ namespace TruckOrder
             }
         }
 
+        [ObserversRpc]
+        private void ObserversPlayOrderSfx(byte sfxTypeByte, Vector2 worldPosition)
+        {
+            AudioManager.Instance?.PlayWorldSFX((SfxType)sfxTypeByte, worldPosition);
+        }
+
         [ServerRpc(RequireOwnership = false)]
         public void ServerRequestDepositItem(NetworkObject playerNetObj)
         {
@@ -385,6 +392,15 @@ namespace TruckOrder
             }
 
             Debug.Log($"<color=green>[OrderSystem]</color> +{addedAmount} {SyncedItemType.Value} disetor oleh player. Progress: {SyncedCurrentAmount.Value}/{SyncedRequiredAmount.Value}");
+
+            if (IsServerStarted)
+            {
+                ObserversPlayOrderSfx((byte)SfxType.Interact, (Vector2)targetCenter);
+            }
+            else
+            {
+                AudioManager.Instance?.PlayWorldSFX(SfxType.Interact, targetCenter);
+            }
 
             if (!IsServerStarted)
             {

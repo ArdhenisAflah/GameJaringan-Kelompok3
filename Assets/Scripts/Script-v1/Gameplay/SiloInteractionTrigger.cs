@@ -3,6 +3,7 @@ using UnityEngine;
 using FishNet.Object;
 using TMPro;
 using EdenFarm.UI;
+using EdenFarm.Audio;
 
 namespace SiloSystem
 {
@@ -189,6 +190,13 @@ namespace SiloSystem
             _isOpen = true;
             UpdatePromptText();
             OnSiloOpened?.Invoke();
+
+            AudioManager.Instance?.PlayOpenSilo(transform.position);
+            if (siloStorage != null && siloStorage.IsClientInitialized)
+            {
+                NetworkObject localPlayerNob = _localPlayerTransform != null ? _localPlayerTransform.GetComponent<NetworkObject>() : null;
+                siloStorage.ServerBroadcastSiloSfx((byte)SfxType.OpenSilo, (Vector2)transform.position, localPlayerNob);
+            }
 
             // Panggil UI Silo secara eksplisit dan fail-safe
             UI.SiloUI ui = UI.SiloUI.Instance;
