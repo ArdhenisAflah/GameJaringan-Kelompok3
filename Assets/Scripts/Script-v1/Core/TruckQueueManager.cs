@@ -1,15 +1,17 @@
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
+using FishNet;
+using FishNet.Object;
 
 namespace TruckOrder
 {
     /// <summary>
     /// Mengelola antrean berderet truk pesanan (Truck Queue Manager).
-    /// Mengatur kemunculan truk di titik spawn, penempatan slot antrean,
-    /// memajukan antrean saat truk terdepan pergi, serta spawn truk pengganti di belakang.
+    /// Server-Authoritative: hanya Server yang men-spawn, memajukan antrean, dan men-despawn truk
+    /// melalui FishNet ServerManager.Spawn sehingga semua client & late-joiner melihat state yang sama.
     /// </summary>
-    public class TruckQueueManager : MonoBehaviour
+    public class TruckQueueManager : NetworkBehaviour
     {
         public static TruckQueueManager Instance { get; private set; }
 
@@ -54,6 +56,9 @@ namespace TruckOrder
 
         private readonly List<TruckController> _trucksInQueue = new List<TruckController>();
         private bool _isSpawning = false;
+        private bool _hasStartedInitialSpawn = false;
+
+        private bool IsServerOrOffline => IsServerStarted || (!InstanceFinder.IsServerStarted && !InstanceFinder.IsClientStarted);
 
         public int CurrentQueueCount => _trucksInQueue.Count;
         public TruckController ActiveTruck => _trucksInQueue.Count > 0 ? _trucksInQueue[0] : null;
@@ -82,8 +87,25 @@ namespace TruckOrder
             }
         }
 
+        public override void OnStartServer()
+        {
+            base.OnStartServer();
+            TryStartInitialSpawn();
+        }
+
         private void Start()
         {
+            // Fallback hanya untuk mode offline murni (tanpa FishNet)
+            if (!InstanceFinder.IsServerStarted && !InstanceFinder.IsClientStarted)
+            {
+                TryStartInitialSpawn();
+            }
+        }
+
+        private void TryStartInitialSpawn()
+        {
+            if (_hasStartedInitialSpawn || !IsServerOrOffline) return;
+            _hasStartedInitialSpawn = true;
             StartCoroutine(InitialSpawnRoutine());
         }
 
@@ -182,6 +204,7 @@ namespace TruckOrder
         /// </summary>
         public TruckController SpawnTruck()
         {
+            if (!IsServerOrOffline) return null;
             if (_trucksInQueue.Count >= maxQueueSlots) return null;
 
             Vector3 spawnPos = spawnPoint != null ? spawnPoint.position : new Vector3(56.68f, 24.39f, 0f);
@@ -213,6 +236,12 @@ namespace TruckOrder
             }
 
             truck.Initialize(this, exitPos);
+
+            // Replikasi truk ke semua client (termasuk late-joiner) jika berjalan di FishNet Server
+            if (IsServerStarted && truckObj.GetComponent<NetworkObject>() != null)
+            {
+                ServerManager.Spawn(truckObj);
+            }
 
             // Pasang rute keluar jika tersedia
             if (departingWaypoints != null && departingWaypoints.Count > 0)
@@ -269,6 +298,8 @@ namespace TruckOrder
         /// </summary>
         public void OnActiveTruckLeft()
         {
+            if (!IsServerOrOffline) return;
+
             TruckController departingTruck = null;
             if (_trucksInQueue.Count > 0)
             {

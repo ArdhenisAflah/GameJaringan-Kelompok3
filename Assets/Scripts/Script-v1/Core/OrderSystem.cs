@@ -31,6 +31,7 @@ namespace TruckOrder
         public readonly SyncVar<float> SyncedRemainingPatience = new(0f);
         public readonly SyncVar<float> SyncedTotalPatience = new(0f);
         public readonly SyncVar<int> SyncedOrderId = new(0);
+        public readonly SyncVar<NetworkObject> SyncedActiveTruckNob = new();
 
         // Events untuk UI, Audio, dan GameStateManager
         public event Action<Order> OnOrderActivated;
@@ -47,6 +48,11 @@ namespace TruckOrder
             get
             {
                 if (_activeTruck != null) return _activeTruck;
+                if (SyncedActiveTruckNob.Value != null)
+                {
+                    _activeTruck = SyncedActiveTruckNob.Value.GetComponent<TruckController>();
+                    if (_activeTruck != null) return _activeTruck;
+                }
                 if (TruckQueueManager.Instance != null) return TruckQueueManager.Instance.ActiveTruck;
                 return null;
             }
@@ -80,11 +86,17 @@ namespace TruckOrder
             SyncedCurrentAmount.OnChange += HandleCurrentAmountChanged;
             SyncedRemainingPatience.OnChange += HandlePatienceChanged;
             SyncedRequiredAmount.OnChange += HandleRequiredAmountChanged;
+            SyncedActiveTruckNob.OnChange += HandleActiveTruckChanged;
         }
 
         public override void OnStartClient()
         {
             base.OnStartClient();
+
+            if (SyncedActiveTruckNob.Value != null)
+            {
+                _activeTruck = SyncedActiveTruckNob.Value.GetComponent<TruckController>();
+            }
 
             // Late-join support: Jika client baru bergabung saat order sudah aktif di server
             if (SyncedStatus.Value == OrderStatus.Active)
@@ -107,6 +119,7 @@ namespace TruckOrder
             SyncedCurrentAmount.OnChange -= HandleCurrentAmountChanged;
             SyncedRemainingPatience.OnChange -= HandlePatienceChanged;
             SyncedRequiredAmount.OnChange -= HandleRequiredAmountChanged;
+            SyncedActiveTruckNob.OnChange -= HandleActiveTruckChanged;
         }
 
         private void ResolveMoneyManager()
@@ -224,6 +237,11 @@ namespace TruckOrder
             ActiveOrder.SetRequiredAmount(next);
         }
 
+        private void HandleActiveTruckChanged(NetworkObject prev, NetworkObject next, bool asServer)
+        {
+            _activeTruck = next != null ? next.GetComponent<TruckController>() : null;
+        }
+
         private void EnsureActiveOrder()
         {
             if (ActiveOrder == null || ActiveOrder.ItemType != SyncedItemType.Value || ActiveOrder.RequiredAmount != SyncedRequiredAmount.Value)
@@ -246,6 +264,10 @@ namespace TruckOrder
             if (!isServer) return;
 
             _activeTruck = truck;
+            if (IsServerStarted)
+            {
+                SyncedActiveTruckNob.Value = truck != null ? truck.NetworkObject : null;
+            }
             _rewardPerUnit = rewardPerUnit;
 
             SyncedOrderId.Value++;

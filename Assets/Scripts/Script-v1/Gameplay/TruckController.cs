@@ -3,6 +3,8 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using FishNet;
+using FishNet.Object;
+using FishNet.Object.Synchronizing;
 using SiloSystem;
 
 namespace TruckOrder
@@ -10,8 +12,9 @@ namespace TruckOrder
     /// <summary>
     /// Mengelola perilaku kendaraan truk: state machine, gerak lurus antrean,
     /// timer sabar di loading spot, dan penggantian sprite saat pesanan terisi.
+    /// Server-Authoritative via FishNet NetworkBehaviour + SyncVar.
     /// </summary>
-    public class TruckController : MonoBehaviour
+    public class TruckController : NetworkBehaviour
     {
         [Header("Order Generation")]
         [Tooltip("Jenis item yang diminta oleh truk ini.")]
@@ -74,12 +77,18 @@ namespace TruckOrder
         [Tooltip("Jeda waktu (detik) setelah order terpenuhi sebelum truk melaju pergi.")]
         [SerializeField] private float departureDelay = 1.0f;
 
+        // FishNet SyncVars (Server Authority)
+        public readonly SyncVar<TruckState> SyncedState = new(TruckState.Arriving);
+        public readonly SyncVar<bool> SyncedIsFilled = new(false);
+
         // State Machine
         public TruckState CurrentState { get; private set; } = TruckState.Arriving;
         public Order MyOrder { get; private set; }
         public float RemainingPatienceTime { get; private set; }
         public float TotalPatienceTime { get; private set; }
         public bool IsAtLoadingSpot { get; private set; }
+
+        private bool IsServerOrOffline => IsServerStarted || (!InstanceFinder.IsServerStarted && !InstanceFinder.IsClientStarted);
 
         private Vector3 _targetPosition;
         private Vector3 _exitPosition;
@@ -101,13 +110,51 @@ namespace TruckOrder
                 spriteRenderer = GetComponentInChildren<SpriteRenderer>();
             }
 
+            SyncedState.OnChange += HandleSyncedStateChanged;
+            SyncedIsFilled.OnChange += HandleSyncedFilledChanged;
+
             ApplySortingSettings();
+        }
+
+        private void OnDestroy()
+        {
+            SyncedState.OnChange -= HandleSyncedStateChanged;
+            SyncedIsFilled.OnChange -= HandleSyncedFilledChanged;
+        }
+
+        public override void OnStartClient()
+        {
+            base.OnStartClient();
+            CurrentState = SyncedState.Value;
+            SetSprite(SyncedIsFilled.Value ? filledTruckSprite : emptyTruckSprite);
+        }
+
+        private void HandleSyncedStateChanged(TruckState prev, TruckState next, bool asServer)
+        {
+            if (!IsServerOrOffline)
+            {
+                CurrentState = next;
+            }
+        }
+
+        private void HandleSyncedFilledChanged(bool prev, bool next, bool asServer)
+        {
+            SetSprite(next ? filledTruckSprite : emptyTruckSprite);
+        }
+
+        private void SetState(TruckState newState)
+        {
+            CurrentState = newState;
+            if (IsServerStarted)
+            {
+                SyncedState.Value = newState;
+            }
         }
 
         private void Start()
         {
             ApplySortingSettings();
-            SetSprite(emptyTruckSprite);
+            SetSprite(SyncedIsFilled.Value ? filledTruckSprite : emptyTruckSprite);
             // Kunci posisi Z selalu 0
             transform.position = new Vector3(transform.position.x, transform.position.y, 0f);
         }
@@ -160,7 +207,7 @@ namespace TruckOrder
 
             _currentPathIndex = 0;
             IsAtLoadingSpot = isLoadingSpot;
-            CurrentState = TruckState.Arriving;
+            SetState(TruckState.Arriving);
         }
 
         /// <summary>
@@ -187,7 +234,7 @@ namespace TruckOrder
             IsAtLoadingSpot = isLoadingSpot;
             if (CurrentState == TruckState.Waiting)
             {
-                CurrentState = TruckState.Arriving;
+                SetState(TruckState.Arriving);
             }
         }
 
@@ -239,11 +286,20 @@ namespace TruckOrder
             _currentPath.Add(_targetPosition);
             _currentPathIndex = 0;
             IsAtLoadingSpot = isLoadingSpot;
-            CurrentState = TruckState.Arriving;
+            SetState(TruckState.Arriving);
         }
 
         private void Update()
         {
+            if (!IsServerOrOffline)
+            {
+                if (CurrentState == TruckState.Active)
+                {
+                    HandlePatienceTimer();
+                }
+                return;
+            }
+
             switch (CurrentState)
             {
                 case TruckState.Arriving:
@@ -321,7 +377,7 @@ namespace TruckOrder
                     }
                     else
                     {
-                        CurrentState = TruckState.Waiting;
+                        SetState(TruckState.Waiting);
                     }
                 }
             }
@@ -329,7 +385,7 @@ namespace TruckOrder
 
         private void EnterActiveState()
         {
-            CurrentState = TruckState.Active;
+            SetState(TruckState.Active);
 
             // Hitung durasi timer sabar
             TotalPatienceTime = (testSecondsOverride > 0f) ? testSecondsOverride : (patienceMinutes * 60f);
@@ -377,9 +433,14 @@ namespace TruckOrder
         /// </summary>
         public void NotifyOrderCompleted()
         {
+            if (!IsServerOrOffline) return;
             if (CurrentState == TruckState.Filled || CurrentState == TruckState.Departing) return;
 
-            CurrentState = TruckState.Filled;
+            SetState(TruckState.Filled);
+            if (IsServerStarted)
+            {
+                SyncedIsFilled.Value = true;
+            }
             SetSprite(filledTruckSprite);
 
             StartCoroutine(DepartAfterDelayRoutine());
@@ -389,7 +450,7 @@ namespace TruckOrder
         {
             yield return new WaitForSeconds(departureDelay);
 
-            CurrentState = TruckState.Departing;
+            SetState(TruckState.Departing);
             NotifyQueueToAdvance();
         }
 
@@ -398,9 +459,10 @@ namespace TruckOrder
         /// </summary>
         public void NotifyOrderFailed()
         {
+            if (!IsServerOrOffline) return;
             if (CurrentState == TruckState.Escaping) return;
 
-            CurrentState = TruckState.Escaping;
+            SetState(TruckState.Escaping);
             Debug.LogWarning($"[TruckController] Truk {name} kabur lurus keluar karena timer sabar habis!");
 
             // Jika refund diaktifkan, kembalikan item (jika ada logic refund)
@@ -471,7 +533,14 @@ namespace TruckOrder
                 if (dist <= arrivalDistanceThreshold)
                 {
                     // Tiba di titik destroy akhir
-                    Destroy(gameObject);
+                    if (IsServerStarted && NetworkObject != null && NetworkObject.IsSpawned)
+                    {
+                        ServerManager.Despawn(gameObject);
+                    }
+                    else
+                    {
+                        Destroy(gameObject);
+                    }
                 }
             }
         }
