@@ -149,7 +149,7 @@ public class RatSpawner : MonoBehaviour
         Vector3 spawnPosition = CalculateSpawnPosition();
         spawnPosition.z = 0f; // Menghindari clipping pada kamera 2D
 
-        GameObject ratInstance = Instantiate(ratPrefab, spawnPosition, Quaternion.identity, GetOrCreateCurutsContainer());
+        GameObject ratInstance = Instantiate(ratPrefab, spawnPosition, Quaternion.identity);
         ratInstance.name = $"Curut_{_activeRats.Count + 1}";
 
         // Integrasi FishNet Server Spawning jika berjalan di server multiplayer

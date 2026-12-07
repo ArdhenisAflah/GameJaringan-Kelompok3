@@ -187,6 +187,20 @@ public class CurutFSM : NetworkBehaviour, IDamageable, IWiggleTriggerSource
         _networkState.Value = CurutState.Run;
     }
 
+    public override void OnStartClient()
+    {
+        base.OnStartClient();
+        if (!IsServerStarted)
+        {
+            _localHealth = _currentHealth.Value;
+            currentState = _networkState.Value;
+            if (spriteRenderer != null)
+            {
+                spriteRenderer.flipX = _isFacingLeft.Value;
+            }
+        }
+    }
+
     private void Start()
     {
         ApplySorting();
@@ -195,8 +209,11 @@ public class CurutFSM : NetworkBehaviour, IDamageable, IWiggleTriggerSource
             _originalColor = spriteRenderer.color;
         }
 
-        // Mulai pada state Run
-        TransitionToState(CurutState.Run);
+        // Hanya Server atau mode offline yang menginisialisasi state awal FSM
+        if (IsServerStarted || (!IsServerStarted && !IsClientStarted))
+        {
+            TransitionToState(CurutState.Run);
+        }
     }
 
     private void ApplySorting()
