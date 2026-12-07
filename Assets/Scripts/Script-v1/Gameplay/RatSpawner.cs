@@ -9,7 +9,7 @@ using FishNet.Object;
 /// Mendukung multi-titik kemunculan (spawn points), batas maksimum tikus aktif,
 /// serta kompatibilitas penuh dengan server authority FishNet dan mode pengujian offline.
 /// </summary>
-public class RatSpawner : NetworkBehaviour
+public class RatSpawner : MonoBehaviour
 {
     [Header("Konfigurasi Prefab")]
     [Tooltip("Prefab Curut / Tikus yang akan di-spawn (harus memiliki komponen CurutFSM atau NetworkObject).")]
@@ -44,6 +44,7 @@ public class RatSpawner : NetworkBehaviour
     [SerializeField] private float maxSpawnRadius = 8.0f;
 
     private readonly List<GameObject> _activeRats = new List<GameObject>();
+    private Transform _curutsContainer;
     private Coroutine _spawnRoutine;
     private bool _isSpawning;
 
@@ -58,19 +59,9 @@ public class RatSpawner : NetworkBehaviour
 
     public bool IsSpawning => _isSpawning;
 
-    public override void OnStartServer()
-    {
-        base.OnStartServer();
-        if (autoStart)
-        {
-            StartSpawning();
-        }
-    }
-
     private void Start()
     {
-        // Fallback hanya untuk mode offline murni (tanpa FishNet)
-        if (autoStart && !InstanceFinder.IsServerStarted && !InstanceFinder.IsClientStarted)
+        if (autoStart)
         {
             StartSpawning();
         }
@@ -138,7 +129,7 @@ public class RatSpawner : NetworkBehaviour
     [ContextMenu("Spawn Rat Now")]
     public GameObject SpawnSingleRat()
     {
-        bool isServer = IsServerStarted || InstanceFinder.IsServerStarted;
+        bool isServer = InstanceFinder.IsServerStarted;
         bool isOffline = !InstanceFinder.IsServerStarted && !InstanceFinder.IsClientStarted;
         if (!isServer && !isOffline) return null;
 
@@ -158,7 +149,7 @@ public class RatSpawner : NetworkBehaviour
         Vector3 spawnPosition = CalculateSpawnPosition();
         spawnPosition.z = 0f; // Menghindari clipping pada kamera 2D
 
-        GameObject ratInstance = Instantiate(ratPrefab, spawnPosition, Quaternion.identity);
+        GameObject ratInstance = Instantiate(ratPrefab, spawnPosition, Quaternion.identity, GetOrCreateCurutsContainer());
         ratInstance.name = $"Curut_{_activeRats.Count + 1}";
 
         // Integrasi FishNet Server Spawning jika berjalan di server multiplayer
@@ -175,6 +166,20 @@ public class RatSpawner : NetworkBehaviour
         Debug.Log($"<color=green>[RatSpawner]</color> Berhasil memunculkan '{ratInstance.name}' pada koordinat {spawnPosition}. (Aktif: {_activeRats.Count}/{maxActiveRats})");
 
         return ratInstance;
+    }
+
+    private Transform GetOrCreateCurutsContainer()
+    {
+        if (_curutsContainer == null)
+        {
+            GameObject existing = GameObject.Find("curuts");
+            if (existing == null)
+            {
+                existing = new GameObject("curuts");
+            }
+            _curutsContainer = existing.transform;
+        }
+        return _curutsContainer;
     }
 
     /// <summary>
