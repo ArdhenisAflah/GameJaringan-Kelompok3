@@ -324,6 +324,22 @@ public class MainMenu : MonoBehaviour
         MoveToAuth();
     }
 
+    public void OpenSettings()
+    {
+        EdenFarm.UI.AudioSettingsUI ui = EdenFarm.UI.AudioSettingsUI.Instance != null
+            ? EdenFarm.UI.AudioSettingsUI.Instance
+            : FindObjectOfType<EdenFarm.UI.AudioSettingsUI>(true);
+
+        if (ui != null)
+        {
+            ui.OpenUI();
+        }
+        else
+        {
+            Debug.LogWarning("[MainMenu] AudioSettingsUI belum ada di Hierarchy scene MainMenu! Jalankan 'Tools/Eden Farm/Build Audio Settings UI'.");
+        }
+    }
+
     public void QuitGame()
     {
         Debug.Log("Game ditutup!");

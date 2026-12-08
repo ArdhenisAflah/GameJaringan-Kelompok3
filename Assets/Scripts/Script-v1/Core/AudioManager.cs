@@ -64,6 +64,9 @@ namespace EdenFarm.Audio
 
         [Header("Pengaturan Volume Master")]
         [Range(0f, 1f)]
+        [SerializeField] private float masterVolume = 1.0f;
+
+        [Range(0f, 1f)]
         [SerializeField] private float bgmVolume = 0.5f;
 
         [Range(0f, 1f)]
@@ -73,6 +76,11 @@ namespace EdenFarm.Audio
         [SerializeField] private float uiSfxVolume = 0.75f;
 
         [SerializeField] private bool isMuted = false;
+
+        private const string PrefKeyMasterVolume = "EdenFarm_Audio_MasterVolume";
+        private const string PrefKeyBgmVolume = "EdenFarm_Audio_BgmVolume";
+        private const string PrefKeySfxVolume = "EdenFarm_Audio_SfxVolume";
+        private const string PrefKeyMuted = "EdenFarm_Audio_Muted";
 
         [Header("Durasi Transisi BGM (Detik)")]
         [Tooltip("Durasi fade-in saat BGM pertama kali mulai diputar.")]
@@ -149,6 +157,8 @@ namespace EdenFarm.Audio
 
         private readonly List<AudioSource> _sfxPool = new List<AudioSource>();
         private Transform _sfxPoolRoot;
+        private readonly Dictionary<int, AudioSource> _loopingWorldSfxSources = new Dictionary<int, AudioSource>();
+        private Transform _loopingSfxRoot;
         private AudioListener _cachedAudioListener;
 
         // UI auto-detect state
@@ -163,6 +173,7 @@ namespace EdenFarm.Audio
 
         public AudioClip CurrentClip => _activeSource != null ? _activeSource.clip : null;
         public bool IsPlaying => _activeSource != null && _activeSource.isPlaying;
+        public float MasterVolume => masterVolume;
         public float BGMVolume => bgmVolume;
         public float SFXVolume => sfxVolume;
         public float UISfxVolume => uiSfxVolume;
@@ -172,6 +183,7 @@ namespace EdenFarm.Audio
         public AudioClip AlternateBgmClip => alternateBgmClip;
 
         public event Action<AudioClip> OnBgmChanged;
+        public event Action<float> OnMasterVolumeChanged;
         public event Action<float> OnBgmVolumeChanged;
         public event Action<float> OnSfxVolumeChanged;
         public event Action<SfxType, Vector3?> OnSfxPlayed;
@@ -223,6 +235,7 @@ namespace EdenFarm.Audio
             }
             DontDestroyOnLoad(gameObject);
 
+            LoadSavedAudioSettings();
             SetupAudioSources();
             SetupSfxPool();
             ResolveDefaultClipsIfNeeded();
@@ -265,6 +278,7 @@ namespace EdenFarm.Audio
 
         private void OnValidate()
         {
+            masterVolume = Mathf.Clamp01(masterVolume);
             bgmVolume = Mathf.Clamp01(bgmVolume);
             sfxVolume = Mathf.Clamp01(sfxVolume);
             uiSfxVolume = Mathf.Clamp01(uiSfxVolume);
@@ -500,6 +514,7 @@ namespace EdenFarm.Audio
             _cachedAudioListener = null;
             _lastHoveredUiObject = null;
             _lastSelectedUiObject = null;
+            DisableAllLoopingWorldSFX();
 
             PlayBGMForScene(scene.name);
         }
@@ -637,11 +652,27 @@ namespace EdenFarm.Audio
         }
 
         /// <summary>
+        /// Mengatur volume master keseluruhan (0.0 - 1.0) yang menskalakan BGM, SFX, dan UI SFX.
+        /// </summary>
+        public void SetMasterVolume(float volume)
+        {
+            masterVolume = Mathf.Clamp01(volume);
+            PlayerPrefs.SetFloat(PrefKeyMasterVolume, masterVolume);
+            PlayerPrefs.Save();
+            ApplyImmediateVolumeIfNotFading();
+            OnMasterVolumeChanged?.Invoke(isMuted ? 0f : masterVolume);
+            OnBgmVolumeChanged?.Invoke(GetEffectiveTargetVolume());
+            OnSfxVolumeChanged?.Invoke(isMuted ? 0f : sfxVolume * masterVolume);
+        }
+
+        /// <summary>
         /// Mengatur volume master BGM (0.0 - 1.0) secara langsung tanpa memotong lagu.
         /// </summary>
         public void SetBGMVolume(float volume)
         {
             bgmVolume = Mathf.Clamp01(volume);
+            PlayerPrefs.SetFloat(PrefKeyBgmVolume, bgmVolume);
+            PlayerPrefs.Save();
             ApplyImmediateVolumeIfNotFading();
             OnBgmVolumeChanged?.Invoke(GetEffectiveTargetVolume());
         }
@@ -652,7 +683,9 @@ namespace EdenFarm.Audio
         public void SetSFXVolume(float volume)
         {
             sfxVolume = Mathf.Clamp01(volume);
-            OnSfxVolumeChanged?.Invoke(isMuted ? 0f : sfxVolume);
+            PlayerPrefs.SetFloat(PrefKeySfxVolume, sfxVolume);
+            PlayerPrefs.Save();
+            OnSfxVolumeChanged?.Invoke(isMuted ? 0f : sfxVolume * masterVolume);
         }
 
         /// <summary>
@@ -666,9 +699,28 @@ namespace EdenFarm.Audio
         public void SetMuted(bool muted)
         {
             isMuted = muted;
+            PlayerPrefs.SetInt(PrefKeyMuted, isMuted ? 1 : 0);
+            PlayerPrefs.Save();
+            if (isMuted)
+            {
+                DisableAllLoopingWorldSFX();
+            }
             ApplyImmediateVolumeIfNotFading();
+            OnMasterVolumeChanged?.Invoke(isMuted ? 0f : masterVolume);
             OnBgmVolumeChanged?.Invoke(GetEffectiveTargetVolume());
-            OnSfxVolumeChanged?.Invoke(isMuted ? 0f : sfxVolume);
+            OnSfxVolumeChanged?.Invoke(isMuted ? 0f : sfxVolume * masterVolume);
+        }
+
+        private void LoadSavedAudioSettings()
+        {
+            if (PlayerPrefs.HasKey(PrefKeyMasterVolume))
+                masterVolume = Mathf.Clamp01(PlayerPrefs.GetFloat(PrefKeyMasterVolume, masterVolume));
+            if (PlayerPrefs.HasKey(PrefKeyBgmVolume))
+                bgmVolume = Mathf.Clamp01(PlayerPrefs.GetFloat(PrefKeyBgmVolume, bgmVolume));
+            if (PlayerPrefs.HasKey(PrefKeySfxVolume))
+                sfxVolume = Mathf.Clamp01(PlayerPrefs.GetFloat(PrefKeySfxVolume, sfxVolume));
+            if (PlayerPrefs.HasKey(PrefKeyMuted))
+                isMuted = PlayerPrefs.GetInt(PrefKeyMuted, isMuted ? 1 : 0) == 1;
         }
 
         public void ToggleMute()
@@ -710,7 +762,7 @@ namespace EdenFarm.Audio
 
             _lastHoverPlayedFrame = Time.frameCount;
             _lastHoverPlayedTime = Time.unscaledTime;
-            PlaySFXInternal(SfxType.UIHover, GetSfxClip(SfxType.UIHover), uiSfxVolume, 1f, 0f, null);
+            PlaySFXInternal(SfxType.UIHover, GetSfxClip(SfxType.UIHover), uiSfxVolume * masterVolume, 1f, 0f, null);
         }
 
         public void PlayUIClick()
@@ -721,7 +773,7 @@ namespace EdenFarm.Audio
             }
 
             _lastClickPlayedFrame = Time.frameCount;
-            PlaySFXInternal(SfxType.UIClick, GetSfxClip(SfxType.UIClick), uiSfxVolume, 1f, 0f, null);
+            PlaySFXInternal(SfxType.UIClick, GetSfxClip(SfxType.UIClick), uiSfxVolume * masterVolume, 1f, 0f, null);
         }
 
         public void PlayOpenSilo(Vector3? worldPosition = null) => PlayGameplaySfxHelper(SfxType.OpenSilo, worldPosition);
@@ -750,7 +802,7 @@ namespace EdenFarm.Audio
             }
 
             AudioClip clip = GetSfxClip(sfxType);
-            float baseVol = sfxVolume * Mathf.Clamp01(volumeScale);
+            float baseVol = sfxVolume * masterVolume * Mathf.Clamp01(volumeScale);
             PlaySFXInternal(sfxType, clip, baseVol, GetRandomWorldPitch(), 0f, null);
         }
 
@@ -761,7 +813,7 @@ namespace EdenFarm.Audio
         {
             if (clip == null) return;
             float pitch = Mathf.Approximately(pitchMin, pitchMax) ? pitchMin : UnityEngine.Random.Range(pitchMin, pitchMax);
-            PlaySFXInternal(SfxType.Interact, clip, sfxVolume * Mathf.Clamp01(volumeScale), pitch, 0f, null);
+            PlaySFXInternal(SfxType.Interact, clip, sfxVolume * masterVolume * Mathf.Clamp01(volumeScale), pitch, 0f, null);
         }
 
         /// <summary>
@@ -785,7 +837,7 @@ namespace EdenFarm.Audio
             }
 
             float defaultScale = sfxType == SfxType.Step ? 0.75f : 1f;
-            float finalVolume = sfxVolume * defaultScale * Mathf.Clamp01(volumeScale) * attenuation;
+            float finalVolume = sfxVolume * masterVolume * defaultScale * Mathf.Clamp01(volumeScale) * attenuation;
             PlaySFXInternal(sfxType, clip, finalVolume, GetRandomWorldPitch(), panStereo, worldPosition);
         }
 
@@ -801,8 +853,152 @@ namespace EdenFarm.Audio
             }
 
             float pitch = Mathf.Approximately(pitchMin, pitchMax) ? pitchMin : UnityEngine.Random.Range(pitchMin, pitchMax);
-            float finalVolume = sfxVolume * Mathf.Clamp01(volumeScale) * attenuation;
+            float finalVolume = sfxVolume * masterVolume * Mathf.Clamp01(volumeScale) * attenuation;
             PlaySFXInternal(SfxType.Interact, clip, finalVolume, pitch, panStereo, worldPosition);
+        }
+
+        /// <summary>
+        /// Mengatur SFX dunia yang berjalan terus-menerus (looping, misalnya langkah kaki)
+        /// menggunakan teknik enable/disable pada AudioSource khusus per owner agar tidak menumpuk atau clipping.
+        /// </summary>
+        public void SetLoopingWorldSFX(int ownerId, SfxType sfxType, Vector3 worldPosition, bool isActive, float volumeScale = 1f)
+        {
+            if (!isActive || isMuted)
+            {
+                DisableLoopingWorldSFX(ownerId);
+                return;
+            }
+
+            AudioClip clip = GetSfxClip(sfxType);
+            if (clip == null || !TryComputeSpatial2DParams(worldPosition, out float attenuation, out float panStereo))
+            {
+                DisableLoopingWorldSFX(ownerId);
+                return;
+            }
+
+            float defaultScale = sfxType == SfxType.Step ? 0.75f : 1f;
+            float finalVolume = Mathf.Clamp01(sfxVolume * masterVolume * defaultScale * Mathf.Clamp01(volumeScale) * attenuation);
+            if (finalVolume <= 0.001f)
+            {
+                DisableLoopingWorldSFX(ownerId);
+                return;
+            }
+
+            InitializeSingletonIfNeeded();
+
+            AudioSource source = GetOrCreateLoopingWorldSfxSource(ownerId);
+            if (source.clip != clip)
+            {
+                source.clip = clip;
+            }
+
+            source.volume = finalVolume;
+            source.panStereo = Mathf.Clamp(panStereo, -1f, 1f);
+
+            if (!source.enabled)
+            {
+                source.enabled = true;
+            }
+
+            if (!source.isPlaying)
+            {
+                source.Play();
+            }
+        }
+
+        /// <summary>
+        /// Melepaskan dan menghancurkan AudioSource looping milik owner tertentu (misalnya saat objek di-disable atau dihancurkan).
+        /// </summary>
+        public void ReleaseLoopingWorldSFX(int ownerId)
+        {
+            if (!_loopingWorldSfxSources.TryGetValue(ownerId, out AudioSource source))
+            {
+                return;
+            }
+
+            _loopingWorldSfxSources.Remove(ownerId);
+            if (source != null)
+            {
+                if (source.isPlaying)
+                {
+                    source.Stop();
+                }
+                source.enabled = false;
+                Destroy(source.gameObject);
+            }
+        }
+
+        private void DisableLoopingWorldSFX(int ownerId)
+        {
+            if (!_loopingWorldSfxSources.TryGetValue(ownerId, out AudioSource source) || source == null)
+            {
+                return;
+            }
+
+            if (source.isPlaying)
+            {
+                source.Stop();
+            }
+            if (source.enabled)
+            {
+                source.enabled = false;
+            }
+        }
+
+        private void DisableAllLoopingWorldSFX()
+        {
+            foreach (KeyValuePair<int, AudioSource> kvp in _loopingWorldSfxSources)
+            {
+                AudioSource source = kvp.Value;
+                if (source == null) continue;
+
+                if (source.isPlaying)
+                {
+                    source.Stop();
+                }
+                if (source.enabled)
+                {
+                    source.enabled = false;
+                }
+            }
+        }
+
+        private AudioSource GetOrCreateLoopingWorldSfxSource(int ownerId)
+        {
+            if (_loopingWorldSfxSources.TryGetValue(ownerId, out AudioSource existing) && existing != null)
+            {
+                return existing;
+            }
+
+            if (_loopingSfxRoot == null)
+            {
+                Transform existingRoot = transform.Find("SFX_Looping");
+                if (existingRoot != null)
+                {
+                    _loopingSfxRoot = existingRoot;
+                }
+                else
+                {
+                    GameObject rootObj = new GameObject("SFX_Looping");
+                    rootObj.transform.SetParent(transform, false);
+                    _loopingSfxRoot = rootObj.transform;
+                }
+            }
+
+            GameObject go = new GameObject($"LoopSFX_{ownerId}");
+            go.transform.SetParent(_loopingSfxRoot, false);
+            AudioSource source = go.AddComponent<AudioSource>();
+            source.playOnAwake = false;
+            source.loop = true;
+            source.spatialBlend = 0f;
+            source.priority = 128;
+            source.volume = 0f;
+            source.panStereo = 0f;
+            source.pitch = 1f;
+            source.enabled = false;
+
+            _loopingWorldSfxSources[ownerId] = source;
+            return source;
         }
 
         private void PlayGameplaySfxHelper(SfxType type, Vector3? worldPosition, float volumeScale = 1f)
@@ -1037,7 +1233,7 @@ namespace EdenFarm.Audio
 
         private float GetEffectiveTargetVolume()
         {
-            return isMuted ? 0f : Mathf.Clamp01(bgmVolume);
+            return isMuted ? 0f : Mathf.Clamp01(bgmVolume * masterVolume);
         }
 
         private void ApplyImmediateVolumeIfNotFading()
