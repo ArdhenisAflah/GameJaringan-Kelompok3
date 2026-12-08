@@ -21,6 +21,7 @@ namespace EdenFarm.Effects
         private static Material _cachedWhiteFlashMat;
         private static GameEffectsRunner _runner;
         private static Coroutine _hitStopCoroutine;
+        private static float _preHitStopTimeScale = 1f;
         private static readonly Dictionary<SpriteRenderer, Coroutine> _activeBlinkCoroutines = new();
         private static readonly Dictionary<SpriteRenderer, Material> _originalMaterials = new();
         private static readonly Dictionary<SpriteRenderer, Color> _originalColors = new();
@@ -189,10 +190,17 @@ namespace EdenFarm.Effects
 
         /// <summary>
         /// Memicu efek hit-stop (jeda singkat timeScale) agar momen pukulan terasa lebih berbobot dan memuaskan.
+        /// Dinonaktifkan pada sesi multiplayer agar tidak mendesinkronisasi Time.timeScale / NetworkTransform antar peer.
         /// </summary>
         public static void PlayHitStop(float duration = 0.05f, float timeScale = 0.05f)
         {
             if (duration <= 0f) return;
+
+            // Di multiplayer, memodifikasi global Time.timeScale memperlambat simulasi/NetworkTransform lokal
+            if (FishNet.InstanceFinder.IsServerStarted || FishNet.InstanceFinder.IsClientStarted)
+            {
+                return;
+            }
 
             var runner = GetOrCreateRunner();
             if (runner == null) return;
@@ -201,15 +209,19 @@ namespace EdenFarm.Effects
             {
                 runner.StopCoroutine(_hitStopCoroutine);
             }
-            _hitStopCoroutine = runner.StartCoroutine(HitStopRoutine(duration, Mathf.Clamp(timeScale, 0f, 1f)));
+            else
+            {
+                _preHitStopTimeScale = Time.timeScale > 0.001f ? Time.timeScale : 1f;
+            }
+
+            _hitStopCoroutine = runner.StartCoroutine(HitStopRoutine(duration, Mathf.Clamp(timeScale, 0.01f, 1f)));
         }
 
         private static IEnumerator HitStopRoutine(float duration, float timeScale)
         {
-            float previousScale = Time.timeScale > 0.001f ? Time.timeScale : 1f;
             Time.timeScale = timeScale;
             yield return new WaitForSecondsRealtime(duration);
-            Time.timeScale = previousScale;
+            Time.timeScale = _preHitStopTimeScale;
             _hitStopCoroutine = null;
         }
 
@@ -251,7 +263,7 @@ namespace EdenFarm.Effects
 
             for (int i = 0; i < blinkCount; i++)
             {
-                if (sr == null) yield break;
+                if (sr == null) break;
 
                 if (whiteMat != null)
                 {
@@ -265,7 +277,7 @@ namespace EdenFarm.Effects
 
                 yield return new WaitForSecondsRealtime(blinkInterval);
 
-                if (sr == null) yield break;
+                if (sr == null) break;
 
                 if (origMat != null) sr.sharedMaterial = origMat;
                 sr.color = origColor;
@@ -276,8 +288,13 @@ namespace EdenFarm.Effects
                 }
             }
 
-            RestoreSpriteVisual(sr);
+            if (sr != null)
+            {
+                RestoreSpriteVisual(sr);
+            }
             _activeBlinkCoroutines.Remove(sr);
+            _originalMaterials.Remove(sr);
+            _originalColors.Remove(sr);
         }
 
         private static void RestoreSpriteVisual(SpriteRenderer sr)

@@ -165,6 +165,8 @@ public class CurutFSM : NetworkBehaviour, IDamageable, IWiggleTriggerSource
             animator = GetComponentInChildren<Animator>();
         }
 
+        _cachedCollider = GetComponent<Collider2D>();
+
         ApplySorting();
 
         _localHealth = maxHealth;
@@ -707,10 +709,12 @@ public class CurutFSM : NetworkBehaviour, IDamageable, IWiggleTriggerSource
         );
     }
 
+    private Collider2D _cachedCollider;
+    private bool _deathHandled;
+
     private void ApplyDeathVisualState()
     {
-        var col = GetComponent<Collider2D>();
-        if (col != null) col.enabled = false;
+        if (_cachedCollider != null) _cachedCollider.enabled = false;
 
         if (animator != null)
         {
@@ -722,6 +726,9 @@ public class CurutFSM : NetworkBehaviour, IDamageable, IWiggleTriggerSource
 
     private void HandleDeath()
     {
+        if (_deathHandled) return;
+        _deathHandled = true;
+
         Debug.Log($"<color=red>[Curut Death]</color> {curutName} telah dikalahkan (HP 0)! Despawning...");
 
         ApplyDeathVisualState();
