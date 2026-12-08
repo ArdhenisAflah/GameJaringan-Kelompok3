@@ -11,15 +11,10 @@ using EdenFarm.Audio;
 /// </summary>
 public class PlayerAnimation : NetworkBehaviour
 {
-    [Header("Pengaturan Audio Footstep")]
-    [Tooltip("Jeda waktu antar suara langkah kaki saat berjalan (detik).")]
-    [SerializeField] private float footstepInterval = 0.34f;
-
     private Animator _animator;
     private SpriteRenderer _spriteRenderer;
     private PlayerController _controller;
     private SiloSystem.PlayerInventory _inventory;
-    private float _footstepTimer;
 
     private static readonly int IsWalkingHash = Animator.StringToHash("isWalking");
     private static readonly int IsTanamHash = Animator.StringToHash("isTanam");
@@ -74,12 +69,19 @@ public class PlayerAnimation : NetworkBehaviour
     {
         base.OnStopClient();
 
+        AudioManager.Instance?.ReleaseLoopingWorldSFX(GetInstanceID());
+
         // Unsubscribe untuk mencegah memory leak
         if (_controller != null)
         {
             _controller.OnMoveStateChanged -= HandleMoveStateChanged;
             _controller.OnFacingChanged -= HandleFacingChanged;
         }
+    }
+
+    private void OnDisable()
+    {
+        AudioManager.Instance?.ReleaseLoopingWorldSFX(GetInstanceID());
     }
 
     #region Event Handlers dari PlayerController
@@ -136,22 +138,11 @@ public class PlayerAnimation : NetworkBehaviour
 
     private void UpdateFootstepAudio()
     {
-        bool isWalkingNow = IsOwner
+        bool isWalkingNow = isActiveAndEnabled && (IsOwner
             ? (_controller != null && _controller.IsMoving && !_controller.IsMovementLocked)
-            : _isWalking.Value;
+            : _isWalking.Value);
 
-        if (!isWalkingNow)
-        {
-            _footstepTimer = footstepInterval * 0.7f;
-            return;
-        }
-
-        _footstepTimer += Time.deltaTime;
-        if (_footstepTimer >= footstepInterval)
-        {
-            _footstepTimer = 0f;
-            AudioManager.Instance?.PlayWorldSFX(SfxType.Step, transform.position);
-        }
+        AudioManager.Instance?.SetLoopingWorldSFX(GetInstanceID(), SfxType.Step, transform.position, isWalkingNow);
     }
 
     #region Network Server RPCs
