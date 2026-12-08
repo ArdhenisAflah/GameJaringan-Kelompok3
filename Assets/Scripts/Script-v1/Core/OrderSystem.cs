@@ -9,6 +9,33 @@ using EdenFarm.Audio;
 namespace TruckOrder
 {
     /// <summary>
+    /// Snapshot atomik status pesanan truk agar seluruh field order
+    /// (ID, tipe item, jumlah target, progres, status, durasi) tersinkronisasi bersamaan ke client.
+    /// </summary>
+    [Serializable]
+    public struct OrderSnapshot : IEquatable<OrderSnapshot>
+    {
+        public int OrderId;
+        public HarvestType ItemType;
+        public int RequiredAmount;
+        public int CurrentAmount;
+        public OrderStatus Status;
+        public float TotalPatience;
+        public int RewardPerUnit;
+
+        public bool Equals(OrderSnapshot other)
+        {
+            return OrderId == other.OrderId
+                && ItemType == other.ItemType
+                && RequiredAmount == other.RequiredAmount
+                && CurrentAmount == other.CurrentAmount
+                && Status == other.Status
+                && Mathf.Approximately(TotalPatience, other.TotalPatience)
+                && RewardPerUnit == other.RewardPerUnit;
+        }
+    }
+
+    /// <summary>
     /// Sistem sentral pengelolaan pesanan truk (Order System).
     /// Server-authoritative: Mengatur siklus hidup pesanan, kuantitas kebutuhan,
     /// progres penyetoran Padi dari pemain, dan timer sabar truk yang tersinkronisasi via FishNet.
@@ -25,13 +52,8 @@ namespace TruckOrder
         [SerializeField] private int defaultRewardPerUnit = 10;
 
         // FishNet Synchronized Variables (Server Authority)
-        public readonly SyncVar<HarvestType> SyncedItemType = new(HarvestType.Padi);
-        public readonly SyncVar<int> SyncedRequiredAmount = new(0);
-        public readonly SyncVar<int> SyncedCurrentAmount = new(0);
-        public readonly SyncVar<OrderStatus> SyncedStatus = new(OrderStatus.Pending);
+        public readonly SyncVar<OrderSnapshot> SyncedOrderSnapshot = new();
         public readonly SyncVar<float> SyncedRemainingPatience = new(0f);
-        public readonly SyncVar<float> SyncedTotalPatience = new(0f);
-        public readonly SyncVar<int> SyncedOrderId = new(0);
         public readonly SyncVar<NetworkObject> SyncedActiveTruckNob = new();
 
         // Events untuk UI, Audio, dan GameStateManager
@@ -60,9 +82,9 @@ namespace TruckOrder
             private set => _activeTruck = value;
         }
 
-        public bool HasActiveOrder => SyncedStatus.Value == OrderStatus.Active;
+        public bool HasActiveOrder => SyncedOrderSnapshot.Value.Status == OrderStatus.Active;
         public float RemainingPatienceTime => _localRemainingPatience;
-        public float TotalPatienceTime => SyncedTotalPatience.Value;
+        public float TotalPatienceTime => SyncedOrderSnapshot.Value.TotalPatience;
 
         private IMoneyManager _moneyManager;
         private float _localRemainingPatience = 0f;
@@ -84,10 +106,8 @@ namespace TruckOrder
             ResolveMoneyManager();
             _rewardPerUnit = defaultRewardPerUnit;
 
-            SyncedStatus.OnChange += HandleStatusChanged;
-            SyncedCurrentAmount.OnChange += HandleCurrentAmountChanged;
+            SyncedOrderSnapshot.OnChange += HandleOrderSnapshotChanged;
             SyncedRemainingPatience.OnChange += HandlePatienceChanged;
-            SyncedRequiredAmount.OnChange += HandleRequiredAmountChanged;
             SyncedActiveTruckNob.OnChange += HandleActiveTruckChanged;
         }
 
@@ -100,13 +120,12 @@ namespace TruckOrder
                 _activeTruck = SyncedActiveTruckNob.Value.GetComponent<TruckController>();
             }
 
-            // Late-join support: Jika client baru bergabung saat order sudah aktif di server
-            if (SyncedStatus.Value == OrderStatus.Active)
+            // Late-join support: Terapkan snapshot order saat ini secara utuh
+            OrderSnapshot snapshot = SyncedOrderSnapshot.Value;
+            if (snapshot.Status == OrderStatus.Active)
             {
-                EnsureActiveOrder();
-                _localRemainingPatience = SyncedRemainingPatience.Value;
-                Debug.Log($"<color=cyan>[OrderSystem]</color> Late-join sync: Menerima order aktif {ActiveOrder.RequiredAmount} {ActiveOrder.ItemType}. Sisa waktu: {_localRemainingPatience:F1}s.");
-                OnOrderActivated?.Invoke(ActiveOrder);
+                ApplyOrderSnapshot(default, snapshot, isLateJoin: true);
+                Debug.Log($"<color=cyan>[OrderSystem]</color> Late-join sync: Menerima order aktif #{snapshot.OrderId} ({snapshot.CurrentAmount}/{snapshot.RequiredAmount} {snapshot.ItemType}). Sisa waktu: {_localRemainingPatience:F1}s.");
             }
         }
 
@@ -117,10 +136,8 @@ namespace TruckOrder
                 Instance = null;
             }
 
-            SyncedStatus.OnChange -= HandleStatusChanged;
-            SyncedCurrentAmount.OnChange -= HandleCurrentAmountChanged;
+            SyncedOrderSnapshot.OnChange -= HandleOrderSnapshotChanged;
             SyncedRemainingPatience.OnChange -= HandlePatienceChanged;
-            SyncedRequiredAmount.OnChange -= HandleRequiredAmountChanged;
             SyncedActiveTruckNob.OnChange -= HandleActiveTruckChanged;
         }
 
@@ -179,24 +196,56 @@ namespace TruckOrder
         // ==========================================
         // SYNCVAR CHANGE HANDLERS (ALL CLIENTS & SERVER)
         // ==========================================
-        private void HandleStatusChanged(OrderStatus prev, OrderStatus next, bool asServer)
+        private void HandleOrderSnapshotChanged(OrderSnapshot prev, OrderSnapshot next, bool asServer)
         {
-            if (prev == next) return;
+            ApplyOrderSnapshot(prev, next, isLateJoin: false);
+        }
 
-            if (next == OrderStatus.Active)
+        private void ApplyOrderSnapshot(OrderSnapshot prev, OrderSnapshot next, bool isLateJoin)
+        {
+            _rewardPerUnit = next.RewardPerUnit > 0 ? next.RewardPerUnit : defaultRewardPerUnit;
+
+            if (next.Status == OrderStatus.Pending)
             {
-                EnsureActiveOrder();
-                _localRemainingPatience = SyncedTotalPatience.Value;
-                Debug.Log($"<color=cyan>[OrderSystem]</color> Order aktif: Butuh {ActiveOrder.RequiredAmount} {ActiveOrder.ItemType}. Reward: {ActiveOrder.TotalReward} Gold.");
-                OnOrderActivated?.Invoke(ActiveOrder);
+                ActiveOrder = null;
+                return;
             }
-            else if (next == OrderStatus.Completed)
+
+            if (ActiveOrder == null
+                || ActiveOrder.ItemType != next.ItemType
+                || ActiveOrder.RequiredAmount != next.RequiredAmount
+                || prev.OrderId != next.OrderId)
             {
-                if (ActiveOrder != null)
+                ActiveOrder = new Order(next.ItemType, next.RequiredAmount, _rewardPerUnit);
+            }
+
+            ActiveOrder.SetCurrentAmount(next.CurrentAmount);
+            ActiveOrder.SetStatus(next.Status);
+
+            if (next.Status == OrderStatus.Active)
+            {
+                bool isNewActivation = isLateJoin || prev.Status != OrderStatus.Active || prev.OrderId != next.OrderId;
+                if (isNewActivation)
                 {
-                    ActiveOrder.SetStatus(OrderStatus.Completed);
+                    float syncedRemaining = SyncedRemainingPatience.Value;
+                    _localRemainingPatience = (isLateJoin && syncedRemaining > 0f && syncedRemaining <= next.TotalPatience)
+                        ? syncedRemaining
+                        : (syncedRemaining > 0f && syncedRemaining < next.TotalPatience ? syncedRemaining : next.TotalPatience);
+
+                    Debug.Log($"<color=cyan>[OrderSystem]</color> Order #{next.OrderId} aktif: Butuh {ActiveOrder.CurrentAmount}/{ActiveOrder.RequiredAmount} {ActiveOrder.ItemType}. Reward: {ActiveOrder.TotalReward} Gold.");
+                    OnOrderActivated?.Invoke(ActiveOrder);
                 }
-                Debug.Log($"<color=green>[OrderSystem]</color> Order COMPLETED!");
+                else if (prev.CurrentAmount != next.CurrentAmount
+                    || prev.RequiredAmount != next.RequiredAmount
+                    || prev.ItemType != next.ItemType)
+                {
+                    int added = next.CurrentAmount - prev.CurrentAmount;
+                    OnOrderProgressChanged?.Invoke(ActiveOrder, added);
+                }
+            }
+            else if (next.Status == OrderStatus.Completed && prev.Status != OrderStatus.Completed)
+            {
+                Debug.Log("<color=green>[OrderSystem]</color> Order COMPLETED!");
                 OnOrderCompleted?.Invoke(ActiveOrder);
 
                 var truck = ActiveTruck;
@@ -205,12 +254,8 @@ namespace TruckOrder
                     truck.NotifyOrderCompleted();
                 }
             }
-            else if (next == OrderStatus.Failed)
+            else if (next.Status == OrderStatus.Failed && prev.Status != OrderStatus.Failed)
             {
-                if (ActiveOrder != null)
-                {
-                    ActiveOrder.SetStatus(OrderStatus.Failed);
-                }
                 Debug.LogWarning("<color=orange>[OrderSystem]</color> Order FAILED! Waktu habis.");
                 OnOrderFailed?.Invoke(ActiveOrder);
 
@@ -220,18 +265,6 @@ namespace TruckOrder
                     truck.NotifyOrderFailed();
                 }
             }
-            else if (next == OrderStatus.Pending)
-            {
-                ActiveOrder = null;
-            }
-        }
-
-        private void HandleCurrentAmountChanged(int prev, int next, bool asServer)
-        {
-            EnsureActiveOrder();
-            ActiveOrder.SetCurrentAmount(next);
-            int added = next - prev;
-            OnOrderProgressChanged?.Invoke(ActiveOrder, added);
         }
 
         private void HandlePatienceChanged(float prev, float next, bool asServer)
@@ -239,25 +272,9 @@ namespace TruckOrder
             _localRemainingPatience = next;
         }
 
-        private void HandleRequiredAmountChanged(int prev, int next, bool asServer)
-        {
-            EnsureActiveOrder();
-            ActiveOrder.SetRequiredAmount(next);
-        }
-
         private void HandleActiveTruckChanged(NetworkObject prev, NetworkObject next, bool asServer)
         {
             _activeTruck = next != null ? next.GetComponent<TruckController>() : null;
-        }
-
-        private void EnsureActiveOrder()
-        {
-            if (ActiveOrder == null || ActiveOrder.ItemType != SyncedItemType.Value || ActiveOrder.RequiredAmount != SyncedRequiredAmount.Value)
-            {
-                ActiveOrder = new Order(SyncedItemType.Value, SyncedRequiredAmount.Value, _rewardPerUnit);
-            }
-            ActiveOrder.SetCurrentAmount(SyncedCurrentAmount.Value);
-            ActiveOrder.SetStatus(SyncedStatus.Value);
         }
 
         // ==========================================
@@ -277,18 +294,28 @@ namespace TruckOrder
                 SyncedActiveTruckNob.Value = truck != null ? truck.NetworkObject : null;
             }
             _rewardPerUnit = rewardPerUnit;
-
-            SyncedOrderId.Value++;
-            SyncedItemType.Value = itemType;
-            SyncedRequiredAmount.Value = requiredAmount;
-            SyncedCurrentAmount.Value = 0;
-            SyncedTotalPatience.Value = patienceTime;
-            SyncedRemainingPatience.Value = patienceTime;
+            _patienceSyncTimer = 0f;
             _localRemainingPatience = patienceTime;
-            SyncedStatus.Value = OrderStatus.Active;
 
-            EnsureActiveOrder();
-            Debug.Log($"<color=cyan>[OrderSystem]</color> Server mengaktifkan order #{SyncedOrderId.Value}: {requiredAmount}x {itemType}, patience {patienceTime:F1}s.");
+            OrderSnapshot prevSnapshot = SyncedOrderSnapshot.Value;
+            OrderSnapshot newSnapshot = new OrderSnapshot
+            {
+                OrderId = prevSnapshot.OrderId + 1,
+                ItemType = itemType,
+                RequiredAmount = Mathf.Max(1, requiredAmount),
+                CurrentAmount = 0,
+                Status = OrderStatus.Active,
+                TotalPatience = patienceTime,
+                RewardPerUnit = rewardPerUnit
+            };
+
+            SyncedRemainingPatience.Value = patienceTime;
+            SyncedOrderSnapshot.Value = newSnapshot;
+
+            ActiveOrder = new Order(newSnapshot.ItemType, newSnapshot.RequiredAmount, _rewardPerUnit);
+            ActiveOrder.SetStatus(OrderStatus.Active);
+
+            Debug.Log($"<color=cyan>[OrderSystem]</color> Server mengaktifkan order #{newSnapshot.OrderId}: {newSnapshot.RequiredAmount}x {newSnapshot.ItemType}, patience {patienceTime:F1}s.");
 
             // Fallback jika mode offline murni
             if (!IsServerStarted)
@@ -363,9 +390,10 @@ namespace TruckOrder
                 return;
             }
 
-            if (player.HeldType != SyncedItemType.Value)
+            OrderSnapshot snapshot = SyncedOrderSnapshot.Value;
+            if (player.HeldType != snapshot.ItemType)
             {
-                Debug.LogWarning($"[OrderSystem] Item mismatch: Truk butuh {SyncedItemType.Value}, pemain membawa {player.HeldType}.");
+                Debug.LogWarning($"[OrderSystem] Item mismatch: Truk butuh {snapshot.ItemType}, pemain membawa {player.HeldType}.");
                 return;
             }
 
@@ -377,7 +405,7 @@ namespace TruckOrder
                 return;
             }
 
-            int needed = SyncedRequiredAmount.Value - SyncedCurrentAmount.Value;
+            int needed = snapshot.RequiredAmount - snapshot.CurrentAmount;
             if (needed <= 0) return;
 
             int addedAmount = Mathf.Min(player.HeldQuantity, needed);
@@ -392,13 +420,14 @@ namespace TruckOrder
                 player.ServerSetHeldItem(player.HeldType, player.HeldQuantity - addedAmount, player.HeldCategory);
             }
 
-            SyncedCurrentAmount.Value += addedAmount;
+            snapshot.CurrentAmount += addedAmount;
+            SyncedOrderSnapshot.Value = snapshot;
             if (ActiveOrder != null)
             {
-                ActiveOrder.SetCurrentAmount(SyncedCurrentAmount.Value);
+                ActiveOrder.SetCurrentAmount(snapshot.CurrentAmount);
             }
 
-            Debug.Log($"<color=green>[OrderSystem]</color> +{addedAmount} {SyncedItemType.Value} disetor oleh player. Progress: {SyncedCurrentAmount.Value}/{SyncedRequiredAmount.Value}");
+            Debug.Log($"<color=green>[OrderSystem]</color> +{addedAmount} {snapshot.ItemType} disetor oleh player. Progress: {snapshot.CurrentAmount}/{snapshot.RequiredAmount}");
 
             if (IsServerStarted)
             {
@@ -414,7 +443,7 @@ namespace TruckOrder
                 OnOrderProgressChanged?.Invoke(ActiveOrder, addedAmount);
             }
 
-            if (SyncedCurrentAmount.Value >= SyncedRequiredAmount.Value)
+            if (snapshot.CurrentAmount >= snapshot.RequiredAmount)
             {
                 CompleteActiveOrder();
             }
@@ -445,13 +474,14 @@ namespace TruckOrder
                 return false;
             }
 
-            if (player.HeldType != SyncedItemType.Value)
+            OrderSnapshot snapshot = SyncedOrderSnapshot.Value;
+            if (player.HeldType != snapshot.ItemType)
             {
-                feedback = $"Truk hanya membutuhkan {SyncedItemType.Value}, bukan {player.HeldType}!";
+                feedback = $"Truk hanya membutuhkan {snapshot.ItemType}, bukan {player.HeldType}!";
                 return false;
             }
 
-            int needed = SyncedRequiredAmount.Value - SyncedCurrentAmount.Value;
+            int needed = snapshot.RequiredAmount - snapshot.CurrentAmount;
             if (needed <= 0)
             {
                 feedback = "Pesanan sudah terpenuhi!";
@@ -460,7 +490,7 @@ namespace TruckOrder
 
             addedAmount = Mathf.Min(player.HeldQuantity, needed);
             RequestDepositItem(player);
-            feedback = $"Menyetor {addedAmount} {SyncedItemType.Value} ke truk.";
+            feedback = $"Menyetor {addedAmount} {snapshot.ItemType} ke truk.";
             return true;
         }
 
@@ -471,13 +501,15 @@ namespace TruckOrder
         {
             if (!HasActiveOrder) return;
 
-            SyncedStatus.Value = OrderStatus.Completed;
+            OrderSnapshot snapshot = SyncedOrderSnapshot.Value;
+            snapshot.Status = OrderStatus.Completed;
+            SyncedOrderSnapshot.Value = snapshot;
             if (ActiveOrder != null)
             {
                 ActiveOrder.SetStatus(OrderStatus.Completed);
             }
 
-            int reward = SyncedRequiredAmount.Value * _rewardPerUnit;
+            int reward = snapshot.RequiredAmount * _rewardPerUnit;
             if (_moneyManager != null)
             {
                 _moneyManager.AddMoney(reward);
@@ -504,7 +536,9 @@ namespace TruckOrder
         {
             if (!HasActiveOrder) return;
 
-            SyncedStatus.Value = OrderStatus.Failed;
+            OrderSnapshot snapshot = SyncedOrderSnapshot.Value;
+            snapshot.Status = OrderStatus.Failed;
+            SyncedOrderSnapshot.Value = snapshot;
             if (ActiveOrder != null)
             {
                 ActiveOrder.SetStatus(OrderStatus.Failed);
@@ -531,7 +565,9 @@ namespace TruckOrder
             bool isServer = IsServerStarted || (!InstanceFinder.IsServerStarted && !InstanceFinder.IsClientStarted);
             if (isServer)
             {
-                SyncedStatus.Value = OrderStatus.Pending;
+                OrderSnapshot snapshot = SyncedOrderSnapshot.Value;
+                snapshot.Status = OrderStatus.Pending;
+                SyncedOrderSnapshot.Value = snapshot;
             }
             ActiveOrder = null;
             _activeTruck = null;

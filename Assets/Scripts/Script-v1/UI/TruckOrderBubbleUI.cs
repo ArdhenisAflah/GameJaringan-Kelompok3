@@ -53,6 +53,8 @@ namespace TruckOrder
 
         private OrderSystem _orderSystem;
         private Camera _cachedCamera;
+        private int _lastRenderedCurrent = -1;
+        private int _lastRenderedRequired = -1;
 
         public bool IsOpen => panelRoot != null && panelRoot.activeSelf;
 
@@ -185,6 +187,27 @@ namespace TruckOrder
                 BindOrderSystem();
             }
 
+            // Self-healing UI sync (zero-allocation): memastikan late-joiner atau UI yang baru terikat langsung sinkron
+            if (_orderSystem != null)
+            {
+                if (_orderSystem.HasActiveOrder && _orderSystem.ActiveOrder != null)
+                {
+                    Order activeOrder = _orderSystem.ActiveOrder;
+                    if (!IsOpen)
+                    {
+                        HandleOrderActivated(activeOrder);
+                    }
+                    else if (_lastRenderedCurrent != activeOrder.CurrentAmount || _lastRenderedRequired != activeOrder.RequiredAmount)
+                    {
+                        UpdateProgressDisplay(activeOrder.CurrentAmount, activeOrder.RequiredAmount);
+                    }
+                }
+                else if (IsOpen && _orderSystem.SyncedOrderSnapshot.Value.Status == OrderStatus.Pending)
+                {
+                    CloseUI();
+                }
+            }
+
             // Update posisi panel mengikuti posisi truk di dunia (World To Screen)
             if (panelRoot != null && panelRoot.activeSelf)
             {
@@ -224,8 +247,13 @@ namespace TruckOrder
         {
             if (order == null) return;
 
+            CancelInvoke(nameof(CloseUI));
             OpenUI();
             UpdateProgressDisplay(order.CurrentAmount, order.RequiredAmount);
+            if (_orderSystem != null)
+            {
+                UpdateTimerDisplay(_orderSystem.RemainingPatienceTime);
+            }
             UpdatePanelScreenPosition();
         }
 
@@ -276,6 +304,9 @@ namespace TruckOrder
 
         public void CloseUI()
         {
+            _lastRenderedCurrent = -1;
+            _lastRenderedRequired = -1;
+
             if (panelRoot != null)
             {
                 panelRoot.SetActive(false);
@@ -284,6 +315,9 @@ namespace TruckOrder
 
         private void UpdateProgressDisplay(int current, int required)
         {
+            _lastRenderedCurrent = current;
+            _lastRenderedRequired = required;
+
             if (progressText != null)
             {
                 progressText.text = $"{current}/{required}";
