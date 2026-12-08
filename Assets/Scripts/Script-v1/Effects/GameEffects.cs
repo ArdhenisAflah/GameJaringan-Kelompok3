@@ -338,6 +338,25 @@ namespace EdenFarm.Effects
             }
         }
 
+        /// <summary>
+        /// Efek visual saat tanaman digigit oleh curut/hama:
+        /// kedip putih solid + getar posisi singkat (aman terhadap rotasi/skala PlantWiggleAnimation) + partikel daun.
+        /// </summary>
+        public static void PlayCropBiteEffect(MonoBehaviour host, SpriteRenderer sr, Transform target, Color? baseColor = null)
+        {
+            if (host != null && sr != null)
+            {
+                PlayBlinkWhite(host, sr, blinkCount: 2, blinkInterval: 0.055f, baseColor: baseColor);
+            }
+
+            if (target != null)
+            {
+                target.DOKill(true);
+                target.DOShakePosition(0.16f, new Vector3(0.06f, 0.03f, 0f), vibrato: 22, randomness: 90f, snapping: false, fadeOut: true);
+                SpawnBurstParticles(target.position + new Vector3(0f, 0.25f, 0f), new Color(0.75f, 0.9f, 0.3f, 1f), count: 5, speed: 1.8f, size: 0.1f);
+            }
+        }
+
         private static GameEffectsRunner GetOrCreateRunner()
         {
             if (_runner == null)

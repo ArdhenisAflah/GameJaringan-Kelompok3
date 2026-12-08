@@ -20,10 +20,10 @@ namespace PlayerVisual
 
         [Header("Posisi & Skala")]
         [Tooltip("Offset posisi panah di atas kepala karakter saat tidak membawa barang.")]
-        [SerializeField] private Vector3 normalHeadOffset = new Vector3(0f, 1.15f, 0f);
+        [SerializeField] private Vector3 normalHeadOffset = new Vector3(0f, 1.28f, 0f);
 
         [Tooltip("Offset posisi panah di atas kepala karakter saat membawa barang panen/benih.")]
-        [SerializeField] private Vector3 heldItemHeadOffset = new Vector3(0f, 1.55f, 0f);
+        [SerializeField] private Vector3 heldItemHeadOffset = new Vector3(0f, 1.95f, 0f);
 
         [Tooltip("Skala ukuran panah agar proporsional dengan kepala karakter.")]
         [SerializeField] private Vector3 arrowScale = new Vector3(0.5f, 0.5f, 1f);

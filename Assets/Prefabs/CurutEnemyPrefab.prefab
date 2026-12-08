@@ -75,7 +75,7 @@ SpriteRenderer:
   m_AutoUVMaxAngle: 89
   m_LightmapParameters: {fileID: 0}
   m_SortingLayerID: -1099146262
-  m_SortingLayer: 4
+  m_SortingLayer: 5
   m_SortingOrder: 0
   m_Sprite: {fileID: 1309705602, guid: cedb0fe10b0ebc9c0972f187d95c9af0, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
@@ -87,7 +87,7 @@ SpriteRenderer:
   m_SpriteTileMode: 0
   m_WasSpriteAssigned: 1
   m_MaskInteraction: 0
-  m_SpriteSortPoint: 0
+  m_SpriteSortPoint: 1
 --- !u!95 &1000000004
 Animator:
   serializedVersion: 5
@@ -234,4 +234,6 @@ MonoBehaviour:
   animationFps: 10
   sortingLayerName: Karakter
   sortingOrder: 0
+  enableDynamicYSort: 0
+  ySortPrecision: 100
   animator: {fileID: 1000000004}

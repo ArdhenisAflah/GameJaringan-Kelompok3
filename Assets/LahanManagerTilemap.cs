@@ -49,7 +49,7 @@ public class LahanManagerTilemap : NetworkBehaviour
     public Tilemap tilemapTanah;
     [Tooltip("Layer Tilemap khusus untuk tanah basah disiram (Order in Layer 1 / Sorting Layer TanahBasah)")]
     public Tilemap tilemapBasah;
-    [Tooltip("Tilemap untuk rintangan / pohon (Order in Layer 0 / Sorting Layer Pohon)")]
+    [Tooltip("Tilemap untuk rintangan / pohon (Sorting Layer Karakter untuk Y-Sorting)")]
     public Tilemap tilemapTree;
     [Tooltip("Fallback single tilemap untuk backward-compatibility")]
     public Tilemap tilemapLahan;
@@ -67,7 +67,7 @@ public class LahanManagerTilemap : NetworkBehaviour
     [SerializeField] private int tanahSortingOrder = 0;
     [SerializeField] private string basahSortingLayerName = "TanahBasah";
     [SerializeField] private int basahSortingOrder = 1;
-    [SerializeField] private string treeSortingLayerName = "Pohon";
+    [SerializeField] private string treeSortingLayerName = "Karakter";
     [SerializeField] private int treeSortingOrder = 0;
 
     private readonly Dictionary<Vector3Int, InfoPetak> dataGrid = new Dictionary<Vector3Int, InfoPetak>();

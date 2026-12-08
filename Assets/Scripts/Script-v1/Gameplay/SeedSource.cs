@@ -234,8 +234,9 @@ namespace Farming
             // Visual Sprite
             SpriteRenderer sr = obj.AddComponent<SpriteRenderer>();
             sr.sprite = GetDefaultBoxSprite();
+            sr.spriteSortPoint = SpriteSortPoint.Pivot;
             sr.sortingLayerName = "Karakter";
-            sr.sortingOrder = 5;
+            sr.sortingOrder = 0;
 
             // 2D Physics Collider
             BoxCollider2D col = obj.AddComponent<BoxCollider2D>();
@@ -293,7 +294,7 @@ namespace Farming
                 }
                 tex.filterMode = FilterMode.Point;
                 tex.Apply();
-                _cachedBoxSprite = Sprite.Create(tex, new Rect(0, 0, 24, 24), new Vector2(0.5f, 0.5f), 16);
+                _cachedBoxSprite = Sprite.Create(tex, new Rect(0, 0, 24, 24), new Vector2(0.5f, 0.1f), 16);
             }
             return _cachedBoxSprite;
         }

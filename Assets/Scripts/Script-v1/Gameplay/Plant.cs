@@ -145,7 +145,6 @@ namespace Farming
         public static event System.Action<Plant> OnAnyPlantDamaged;
         public static event System.Action<Plant> OnAnyPlantEaten;
 
-        private Coroutine _flashCoroutine;
         private Color _originalColor = Color.white;
 
         /// <summary>
@@ -175,24 +174,7 @@ namespace Farming
         private void StartFlashRoutine(float duration)
         {
             if (spriteRenderer == null) return;
-            if (_flashCoroutine != null) StopCoroutine(_flashCoroutine);
-            _flashCoroutine = StartCoroutine(FlashWhiteRoutine(duration));
-        }
-
-        private System.Collections.IEnumerator FlashWhiteRoutine(float duration)
-        {
-            if (spriteRenderer != null)
-            {
-                _originalColor = Color.white;
-                // Tint putih terang / flash
-                spriteRenderer.color = new Color(2f, 2f, 2f, 1f);
-                yield return new WaitForSeconds(duration);
-                if (spriteRenderer != null)
-                {
-                    spriteRenderer.color = _originalColor;
-                }
-            }
-            _flashCoroutine = null;
+            EdenFarm.Effects.GameEffects.PlayCropBiteEffect(this, spriteRenderer, transform, _originalColor);
         }
 
         /// <summary>

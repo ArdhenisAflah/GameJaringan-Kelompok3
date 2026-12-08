@@ -87,8 +87,8 @@ SpriteRenderer:
   m_AutoUVMaxAngle: 89
   m_LightmapParameters: {fileID: 0}
   m_SortingLayerID: -1099146262
-  m_SortingLayer: 4
-  m_SortingOrder: 10
+  m_SortingLayer: 5
+  m_SortingOrder: 0
   m_Sprite: {fileID: 912291693, guid: 0a1184bdf1a51e87bac3f1d862a9d06f, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_FlipX: 0
@@ -99,7 +99,7 @@ SpriteRenderer:
   m_SpriteTileMode: 0
   m_WasSpriteAssigned: 1
   m_MaskInteraction: 0
-  m_SpriteSortPoint: 0
+  m_SpriteSortPoint: 1
 --- !u!114 &4326351770396735908
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -403,7 +403,7 @@ CircleCollider2D:
   m_IsTrigger: 0
   m_UsedByEffector: 0
   m_UsedByComposite: 0
-  m_Offset: {x: 0, y: -0.15}
+  m_Offset: {x: 0, y: 0.2}
   serializedVersion: 2
   m_Radius: 0.35
 --- !u!114 &1140000000000000009
@@ -433,7 +433,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 46b5d06b5b0d4d529fdf1e2c31de5cdb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  headOffset: {x: 0, y: 0.9, z: 0}
+  headOffset: {x: 0, y: 1.35, z: 0}
   enableHover: 1
   hoverAmplitude: 0.05
   hoverFrequency: 4
@@ -473,8 +473,8 @@ MonoBehaviour:
   _addedNetworkObject: {fileID: 4326351770396735908}
   _networkObjectCache: {fileID: 0}
   arrowSprite: {fileID: 21300000, guid: 3d288815ce930014fbe9c5154c0b57ce, type: 3}
-  normalHeadOffset: {x: 0, y: 0.68, z: 0}
-  heldItemHeadOffset: {x: 0, y: 1.55, z: 0}
+  normalHeadOffset: {x: 0, y: 1.28, z: 0}
+  heldItemHeadOffset: {x: 0, y: 1.95, z: 0}
   arrowScale: {x: 0.5, y: 0.5, z: 1}
   heightLerpSpeed: 10
   sortingLayerName: Karakter
