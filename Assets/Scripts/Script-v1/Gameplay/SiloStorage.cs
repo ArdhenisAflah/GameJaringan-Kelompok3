@@ -190,6 +190,12 @@ namespace SiloSystem
                 return;
             }
 
+            if (playerInv.IsHoldingSeed)
+            {
+                Target_OnTransactionResult(callerConn, false, $"Gagal: {playerInv.HeldType} [Benih] tidak bisa disetor ke Silo hasil panen.", playerInv.HeldType, 0);
+                return;
+            }
+
             HarvestType type = playerInv.HeldType;
             int transferAmount = Mathf.Min(amount, playerInv.HeldQuantity);
 

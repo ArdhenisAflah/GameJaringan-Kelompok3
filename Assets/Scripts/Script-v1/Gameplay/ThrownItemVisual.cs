@@ -17,8 +17,9 @@ namespace SiloSystem
         [SerializeField] private float flickerInterval = 0.07f;
 
         private SpriteRenderer _spriteRenderer;
+        private TMPro.TextMeshPro _quantityText;
 
-        public static void Spawn(Sprite sprite, Color tint, Vector3 playerPosition, Vector2 throwDirection)
+        public static void Spawn(Sprite sprite, Color tint, Vector3 playerPosition, Vector2 throwDirection, int quantity = 1)
         {
             GameObject go = new GameObject("ThrownItem_Visual");
             Vector3 startPos = playerPosition + new Vector3(0f, 0.75f, 0f);
@@ -33,6 +34,31 @@ namespace SiloSystem
 
             var visual = go.AddComponent<ThrownItemVisual>();
             visual._spriteRenderer = sr;
+
+            if (quantity > 1)
+            {
+                GameObject textObj = new GameObject("QuantityTag");
+                textObj.transform.SetParent(go.transform, false);
+                textObj.transform.localPosition = new Vector3(0.35f, -0.15f, 0f);
+
+                var tmp = textObj.AddComponent<TMPro.TextMeshPro>();
+                tmp.rectTransform.pivot = new Vector2(0f, 0.5f);
+                tmp.rectTransform.sizeDelta = new Vector2(2f, 0.8f);
+                tmp.text = $"x{quantity}";
+                tmp.fontSize = 2.5f;
+                tmp.alignment = TMPro.TextAlignmentOptions.Left;
+                tmp.color = new Color(1f, 0.95f, 0.4f, 1f);
+
+                var mr = textObj.GetComponent<MeshRenderer>();
+                if (mr != null)
+                {
+                    mr.sortingLayerName = "Karakter";
+                    mr.sortingOrder = 16;
+                }
+                tmp.sortingOrder = 16;
+                visual._quantityText = tmp;
+            }
+
             visual.StartThrow(startPos, throwDirection);
         }
 
@@ -67,6 +93,10 @@ namespace SiloSystem
                 if (_spriteRenderer != null)
                 {
                     _spriteRenderer.enabled = visible;
+                }
+                if (_quantityText != null)
+                {
+                    _quantityText.enabled = visible;
                 }
                 yield return new WaitForSeconds(flickerInterval);
                 flickerElapsed += flickerInterval;

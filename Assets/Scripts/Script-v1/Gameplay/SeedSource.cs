@@ -154,18 +154,19 @@ namespace Farming
                         TargetRpcNotify(playerNob.Owner, false, $"Tangan sudah membawa benih {inv.HeldType}! Tanam terlebih dahulu.");
                         return;
                     }
-                    else
+
+                    if (inv.HeldQuantity >= inv.MaxSeedStack)
                     {
-                        // Sudah membawa benih sejenis, tolak atau pertahankan 1 buah
-                        Debug.Log($"<color=orange>[SeedSource]</color> Pemain {playerNob.OwnerId} sudah membawa {seedName}.");
-                        TargetRpcNotify(playerNob.Owner, false, $"Tangan sudah memegang {seedName}. Siap ditanam!");
+                        Debug.Log($"<color=orange>[SeedSource]</color> Stack benih '{seedName}' Pemain {playerNob.OwnerId} sudah penuh ({inv.HeldQuantity}/{inv.MaxSeedStack}).");
+                        TargetRpcNotify(playerNob.Owner, false, $"Stack {seedName} sudah penuh ({inv.HeldQuantity}/{inv.MaxSeedStack})!");
                         return;
                     }
                 }
             }
 
-            // 4. Berikan benih ke tangan pemain (Kategori: Seed)
-            bool success = inv.ServerSetHeldItem(seedType, 1, ItemCategory.Seed);
+            // 4. Berikan atau stack benih ke tangan pemain (Kategori: Seed)
+            int newQty = inv.IsHoldingSeed ? Mathf.Min(inv.HeldQuantity + 1, inv.MaxSeedStack) : 1;
+            bool success = inv.ServerSetHeldItem(seedType, newQty, ItemCategory.Seed);
             if (success)
             {
                 if (!infiniteSupply)
@@ -173,8 +174,8 @@ namespace Farming
                     currentStock--;
                 }
 
-                Debug.Log($"<color=green>[SeedSource]</color> Berhasil memberikan {seedName} x1 ke Pemain {playerNob.OwnerId}.");
-                TargetRpcNotify(playerNob.Owner, true, $"Berhasil mengambil 1 {seedName}! Tekan [E] pada lahan garapan untuk menanam.");
+                Debug.Log($"<color=green>[SeedSource]</color> Berhasil memberikan {seedName} ke Pemain {playerNob.OwnerId} (Total: {newQty}).");
+                TargetRpcNotify(playerNob.Owner, true, $"Berhasil mengambil {seedName} (Total: {newQty})! Tekan [E] pada lahan garapan untuk menanam.");
             }
         }
 

@@ -18,6 +18,10 @@ namespace SiloSystem
         /// </summary>
         public readonly SyncVar<HarvestSlot> heldItem = new(new HarvestSlot(HarvestType.None, 0));
 
+        [Header("Konfigurasi Stack")]
+        [Tooltip("Jumlah maksimal benih yang dapat di-stack di tangan pemain.")]
+        [SerializeField] private int maxSeedStack = 999;
+
         /// <summary>
         /// Event lokal dipicu ketika item di tangan berubah (untuk update HUD / UI).
         /// </summary>
@@ -27,6 +31,7 @@ namespace SiloSystem
         public HarvestType HeldType => heldItem.Value.itemType;
         public int HeldQuantity => heldItem.Value.quantity;
         public ItemCategory HeldCategory => heldItem.Value.category;
+        public int MaxSeedStack => maxSeedStack;
         public bool IsHoldingCrop => HasItem && heldItem.Value.category == ItemCategory.Crop;
         public bool IsHoldingSeed => HasItem && heldItem.Value.category == ItemCategory.Seed;
 
@@ -138,7 +143,7 @@ namespace SiloSystem
                 return;
             }
 
-            // 2. Validasi tangan pemain
+            // 2. Validasi tangan pemain (mendukung stack benih bertipe sama seperti hasil panen)
             if (HasItem)
             {
                 if (IsHoldingCrop)
@@ -149,15 +154,25 @@ namespace SiloSystem
 
                 if (IsHoldingSeed)
                 {
-                    Debug.LogWarning($"[PlayerInventory] Pemain {OwnerId} sudah membawa benih '{HeldType}'.");
-                    return;
+                    if (HeldType != seedType)
+                    {
+                        Debug.LogWarning($"[PlayerInventory] Pemain {OwnerId} sudah membawa benih lain '{HeldType}'.");
+                        return;
+                    }
+
+                    if (HeldQuantity >= maxSeedStack)
+                    {
+                        Debug.LogWarning($"[PlayerInventory] Stack benih '{HeldType}' sudah penuh ({HeldQuantity}/{maxSeedStack}).");
+                        return;
+                    }
                 }
             }
 
-            // 3. Set benih ke tangan pemain
-            ServerSetHeldItem(seedType, 1, ItemCategory.Seed);
+            // 3. Set atau stack benih ke tangan pemain
+            int newQty = IsHoldingSeed ? Mathf.Min(HeldQuantity + 1, maxSeedStack) : 1;
+            ServerSetHeldItem(seedType, newQty, ItemCategory.Seed);
             ObserversPlayInventorySfx((byte)SfxType.TakeSeed, sourcePosition);
-            Debug.Log($"<color=green>[PlayerInventory]</color> Pemain {OwnerId} berhasil mengambil 1 benih {seedType} dari sumber benih!");
+            Debug.Log($"<color=green>[PlayerInventory]</color> Pemain {OwnerId} berhasil mengambil benih {seedType} (Total: {newQty}).");
         }
 
         [ObserversRpc]
@@ -180,12 +195,12 @@ namespace SiloSystem
             int discardedQty = HeldQuantity;
 
             ServerClearHeldItem();
-            ObserversSpawnThrownItem(discardedType, discardedCategory, (Vector2)transform.position, throwDirection);
+            ObserversSpawnThrownItem(discardedType, discardedCategory, discardedQty, (Vector2)transform.position, throwDirection);
             Debug.Log($"<color=orange>[PlayerInventory]</color> Pemain {OwnerId} membuang {discardedQty}x {discardedType}.");
         }
 
         [ObserversRpc]
-        private void ObserversSpawnThrownItem(HarvestType type, ItemCategory category, Vector2 origin, Vector2 throwDirection)
+        private void ObserversSpawnThrownItem(HarvestType type, ItemCategory category, int quantity, Vector2 origin, Vector2 throwDirection)
         {
             if (_heldItemVisual == null) _heldItemVisual = GetComponent<PlayerHeldItemVisual>();
 
@@ -196,7 +211,7 @@ namespace SiloSystem
                 _heldItemVisual.GetItemVisual(type, category, out sprite, out tint);
             }
 
-            ThrownItemVisual.Spawn(sprite, tint, origin, throwDirection);
+            ThrownItemVisual.Spawn(sprite, tint, origin, throwDirection, quantity);
         }
     }
 }

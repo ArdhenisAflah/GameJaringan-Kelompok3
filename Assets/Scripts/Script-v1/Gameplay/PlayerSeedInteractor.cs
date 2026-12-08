@@ -92,8 +92,17 @@ namespace Farming
 
                 if (_playerInventory.IsHoldingSeed)
                 {
-                    Debug.LogWarning($"<color=orange>[PlayerSeedInteractor]</color> Tangan sudah membawa '{_playerInventory.HeldType} [Benih]'! Tanam terlebih dahulu dengan tombol [E].");
-                    return;
+                    if (_playerInventory.HeldType != _nearestSeedSource.SeedType)
+                    {
+                        Debug.LogWarning($"<color=orange>[PlayerSeedInteractor]</color> Tangan sudah membawa '{_playerInventory.HeldType} [Benih]'! Tanam atau buang terlebih dahulu.");
+                        return;
+                    }
+
+                    if (_playerInventory.HeldQuantity >= _playerInventory.MaxSeedStack)
+                    {
+                        Debug.LogWarning($"<color=orange>[PlayerSeedInteractor]</color> Stack benih '{_playerInventory.HeldType}' sudah mencapai batas maksimal ({_playerInventory.MaxSeedStack}).");
+                        return;
+                    }
                 }
             }
 

@@ -60,10 +60,10 @@ namespace Farming
             PlayerInventory inv = playerNob.GetComponent<PlayerInventory>();
             if (inv == null) return false;
 
-            // Aturan Batch 2: Pemain hanya bisa memegang 1 jenis item dalam satu waktu
-            if (inv.HasItem && inv.HeldType != cropType)
+            // Aturan Batch 2: Pemain hanya bisa memegang 1 jenis item dalam satu waktu dan tidak mencampur Benih dengan Hasil Panen
+            if (inv.HasItem && (inv.IsHoldingSeed || inv.HeldType != cropType))
             {
-                Debug.Log($"[Plant] Pemain {playerNob.OwnerId} sedang membawa {inv.HeldType}, tidak dapat memanen {cropType}.");
+                Debug.Log($"[Plant] Pemain {playerNob.OwnerId} sedang membawa {inv.heldItem.Value}, tidak dapat memanen {cropType}.");
                 return false;
             }
 
