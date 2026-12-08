@@ -359,24 +359,7 @@ namespace EnemySystem
         private void StartHitFlashRoutine()
         {
             if (spriteRenderer == null) return;
-            if (_hitFlashCoroutine != null) StopCoroutine(_hitFlashCoroutine);
-            _hitFlashCoroutine = StartCoroutine(HitFlashWhiteRoutine(0.15f));
-        }
-
-        private IEnumerator HitFlashWhiteRoutine(float duration)
-        {
-            if (spriteRenderer != null)
-            {
-                _originalColor = Color.white;
-                // White flash tint
-                spriteRenderer.color = new Color(2.5f, 2.5f, 2.5f, 1f);
-                yield return new WaitForSeconds(duration);
-                if (spriteRenderer != null)
-                {
-                    spriteRenderer.color = _originalColor;
-                }
-            }
-            _hitFlashCoroutine = null;
+            EdenFarm.Effects.GameEffects.PlayBlinkWhite(this, spriteRenderer, 3, 0.055f, _originalColor);
         }
 
         protected virtual void HandleDeath()

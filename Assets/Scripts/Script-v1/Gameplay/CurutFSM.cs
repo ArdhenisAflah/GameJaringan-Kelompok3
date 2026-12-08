@@ -114,7 +114,6 @@ public class CurutFSM : NetworkBehaviour, IDamageable, IWiggleTriggerSource
     // --- Sprite Cycling Timer ---
     private float _spriteAnimTimer;
     private int _currentSpriteFrame;
-    private Coroutine _hitFlashCoroutine;
     private Color _originalColor = Color.white;
 
     #region Properties & Interfaces
@@ -654,17 +653,19 @@ public class CurutFSM : NetworkBehaviour, IDamageable, IWiggleTriggerSource
 
         Debug.Log($"<color=orange>[Curut Hit]</color> {curutName} menerima {amount} damage! Sisa HP: {newHp}/{maxHealth}.");
 
-        // Flash visual putih saat curut terkena hit
+        bool isFatal = newHp <= 0;
+
+        // Efek hit visual (blinking white, punch scale, particles, hit-stop & camera shake)
         if (IsServerStarted)
         {
-            ObserversTriggerHitFlash();
+            ObserversTriggerHitEffect(attacker, isFatal);
         }
         else
         {
-            StartHitFlash();
+            PlayHitVisualEffect(attacker, isFatal);
         }
 
-        if (newHp <= 0)
+        if (isFatal)
         {
             HandleDeath();
         }
@@ -675,42 +676,47 @@ public class CurutFSM : NetworkBehaviour, IDamageable, IWiggleTriggerSource
     }
 
     [ObserversRpc(BufferLast = false)]
-    private void ObserversTriggerHitFlash()
+    private void ObserversTriggerHitEffect(NetworkObject attacker, bool isFatal)
     {
-        StartHitFlash();
+        PlayHitVisualEffect(attacker, isFatal);
     }
 
-    private void StartHitFlash()
+    private void PlayHitVisualEffect(NetworkObject attacker, bool isFatal)
     {
-        if (spriteRenderer == null || !gameObject.activeInHierarchy || !enabled || IsDead) return;
-        if (_hitFlashCoroutine != null) StopCoroutine(_hitFlashCoroutine);
-        _hitFlashCoroutine = StartCoroutine(HitFlashRoutine(0.15f));
-    }
+        if (!gameObject.activeInHierarchy || !enabled) return;
 
-    private IEnumerator HitFlashRoutine(float dur)
-    {
-        if (spriteRenderer != null)
-        {
-            spriteRenderer.color = new Color(2.5f, 2.5f, 2.5f, 1f);
-            yield return new WaitForSeconds(dur);
-            if (spriteRenderer != null)
-            {
-                spriteRenderer.color = _originalColor;
-            }
-        }
-        _hitFlashCoroutine = null;
+        bool isLocalAttacker = attacker == null || attacker.IsOwner || (!IsServerStarted && !IsClientStarted);
+        EdenFarm.Effects.GameEffects.PlayEnemyHitEffect(
+            this,
+            spriteRenderer,
+            transform,
+            triggerLocalImpact: isLocalAttacker,
+            isFatal: isFatal,
+            baseColor: _originalColor
+        );
     }
 
     private void HandleDeath()
     {
         Debug.Log($"<color=red>[Curut Death]</color> {curutName} telah dikalahkan (HP 0)! Despawning...");
+
+        var col = GetComponent<Collider2D>();
+        if (col != null) col.enabled = false;
+
+        StartCoroutine(DeathDespawnRoutine(0.24f));
+    }
+
+    private IEnumerator DeathDespawnRoutine(float delay)
+    {
+        yield return new WaitForSecondsRealtime(delay);
+
         if (IsServerStarted && NetworkObject != null && NetworkObject.IsSpawned)
         {
             ServerManager.Despawn(gameObject);
         }
-        else
+        else if (!IsServerStarted && !IsClientStarted)
         {
-            Destroy(gameObject, 0.1f);
+            Destroy(gameObject);
         }
     }
 

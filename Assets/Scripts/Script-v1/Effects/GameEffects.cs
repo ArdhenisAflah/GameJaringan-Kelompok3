@@ -1,3 +1,5 @@
+using System.Collections;
+using System.Collections.Generic;
 using CameraSystem;
 using DG.Tweening;
 using TMPro;
@@ -16,6 +18,12 @@ namespace EdenFarm.Effects
         public const float DefaultPlantTrauma = 0.2f;
 
         private static Material _cachedParticleMat;
+        private static Material _cachedWhiteFlashMat;
+        private static GameEffectsRunner _runner;
+        private static Coroutine _hitStopCoroutine;
+        private static readonly Dictionary<SpriteRenderer, Coroutine> _activeBlinkCoroutines = new();
+        private static readonly Dictionary<SpriteRenderer, Material> _originalMaterials = new();
+        private static readonly Dictionary<SpriteRenderer, Color> _originalColors = new();
 
         /// <summary>
         /// Memicu efek camera shake saat pemain mencangkul tanah.
@@ -175,6 +183,180 @@ namespace EdenFarm.Effects
             if (button.GetComponent<UIButtonJuice>() == null)
             {
                 button.gameObject.AddComponent<UIButtonJuice>();
+            }
+        }
+
+        /// <summary>
+        /// Memicu efek hit-stop (jeda singkat timeScale) agar momen pukulan terasa lebih berbobot dan memuaskan.
+        /// </summary>
+        public static void PlayHitStop(float duration = 0.05f, float timeScale = 0.05f)
+        {
+            if (duration <= 0f) return;
+
+            var runner = GetOrCreateRunner();
+            if (runner == null) return;
+
+            if (_hitStopCoroutine != null)
+            {
+                runner.StopCoroutine(_hitStopCoroutine);
+            }
+            _hitStopCoroutine = runner.StartCoroutine(HitStopRoutine(duration, Mathf.Clamp(timeScale, 0f, 1f)));
+        }
+
+        private static IEnumerator HitStopRoutine(float duration, float timeScale)
+        {
+            float previousScale = Time.timeScale > 0.001f ? Time.timeScale : 1f;
+            Time.timeScale = timeScale;
+            yield return new WaitForSecondsRealtime(duration);
+            Time.timeScale = previousScale;
+            _hitStopCoroutine = null;
+        }
+
+        /// <summary>
+        /// Memicu efek berkedip putih solid (blinking white) pada SpriteRenderer saat terkena hit.
+        /// Aman dipanggil berulang kali tanpa membuat material/warna tersangkut putih.
+        /// </summary>
+        public static void PlayBlinkWhite(MonoBehaviour host, SpriteRenderer sr, int blinkCount = 3, float blinkInterval = 0.055f, Color? baseColor = null)
+        {
+            if (host == null || sr == null || !host.gameObject.activeInHierarchy) return;
+
+            if (!_originalMaterials.ContainsKey(sr))
+            {
+                _originalMaterials[sr] = sr.sharedMaterial;
+            }
+            if (!_originalColors.ContainsKey(sr))
+            {
+                _originalColors[sr] = baseColor ?? sr.color;
+            }
+            else if (baseColor.HasValue)
+            {
+                _originalColors[sr] = baseColor.Value;
+            }
+
+            if (_activeBlinkCoroutines.TryGetValue(sr, out Coroutine running) && running != null)
+            {
+                host.StopCoroutine(running);
+                RestoreSpriteVisual(sr);
+            }
+
+            _activeBlinkCoroutines[sr] = host.StartCoroutine(BlinkWhiteRoutine(sr, Mathf.Max(1, blinkCount), Mathf.Max(0.02f, blinkInterval)));
+        }
+
+        private static IEnumerator BlinkWhiteRoutine(SpriteRenderer sr, int blinkCount, float blinkInterval)
+        {
+            Material whiteMat = GetWhiteFlashMaterial();
+            Color origColor = _originalColors.TryGetValue(sr, out Color c) ? c : Color.white;
+            Material origMat = _originalMaterials.TryGetValue(sr, out Material m) ? m : null;
+
+            for (int i = 0; i < blinkCount; i++)
+            {
+                if (sr == null) yield break;
+
+                if (whiteMat != null)
+                {
+                    sr.sharedMaterial = whiteMat;
+                    sr.color = Color.white;
+                }
+                else
+                {
+                    sr.color = new Color(3f, 3f, 3f, 1f);
+                }
+
+                yield return new WaitForSecondsRealtime(blinkInterval);
+
+                if (sr == null) yield break;
+
+                if (origMat != null) sr.sharedMaterial = origMat;
+                sr.color = origColor;
+
+                if (i < blinkCount - 1)
+                {
+                    yield return new WaitForSecondsRealtime(blinkInterval);
+                }
+            }
+
+            RestoreSpriteVisual(sr);
+            _activeBlinkCoroutines.Remove(sr);
+        }
+
+        private static void RestoreSpriteVisual(SpriteRenderer sr)
+        {
+            if (sr == null) return;
+            if (_originalMaterials.TryGetValue(sr, out Material origMat) && origMat != null)
+            {
+                sr.sharedMaterial = origMat;
+            }
+            if (_originalColors.TryGetValue(sr, out Color origColor))
+            {
+                sr.color = origColor;
+            }
+        }
+
+        private static Material GetWhiteFlashMaterial()
+        {
+            if (_cachedWhiteFlashMat == null)
+            {
+                Shader guiTextShader = Shader.Find("GUI/Text Shader");
+                if (guiTextShader != null)
+                {
+                    _cachedWhiteFlashMat = new Material(guiTextShader);
+                }
+            }
+            return _cachedWhiteFlashMat;
+        }
+
+        /// <summary>
+        /// Paket efek lengkap saat musuh (misal Curut) terkena serangan:
+        /// blinking white + squash &amp; stretch + burst particles + hit-stop &amp; camera shake.
+        /// </summary>
+        public static void PlayEnemyHitEffect(
+            MonoBehaviour host,
+            SpriteRenderer sr,
+            Transform target,
+            bool triggerLocalImpact = true,
+            bool isFatal = false,
+            Color? baseColor = null)
+        {
+            if (host != null && sr != null)
+            {
+                int blinks = isFatal ? 4 : 3;
+                float interval = isFatal ? 0.045f : 0.055f;
+                PlayBlinkWhite(host, sr, blinks, interval, baseColor);
+            }
+
+            if (target != null)
+            {
+                PunchScale(target, isFatal ? 0.35f : 0.26f, isFatal ? 0.24f : 0.2f);
+                Color particleColor = isFatal ? new Color(1f, 0.9f, 0.7f, 1f) : Color.white;
+                SpawnBurstParticles(target.position, particleColor, isFatal ? 14 : 8, isFatal ? 3.4f : 2.6f, isFatal ? 0.16f : 0.13f);
+            }
+
+            if (triggerLocalImpact)
+            {
+                PlayCameraShake(isFatal ? 0.32f : 0.22f);
+                PlayHitStop(isFatal ? 0.065f : 0.045f, 0.05f);
+            }
+        }
+
+        private static GameEffectsRunner GetOrCreateRunner()
+        {
+            if (_runner == null)
+            {
+                GameObject go = new GameObject("GameEffectsRunner");
+                Object.DontDestroyOnLoad(go);
+                _runner = go.AddComponent<GameEffectsRunner>();
+            }
+            return _runner;
+        }
+
+        private class GameEffectsRunner : MonoBehaviour
+        {
+            private void OnDestroy()
+            {
+                if (Time.timeScale != 1f)
+                {
+                    Time.timeScale = 1f;
+                }
             }
         }
     }
