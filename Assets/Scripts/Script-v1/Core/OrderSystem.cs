@@ -66,6 +66,7 @@ namespace TruckOrder
 
         private IMoneyManager _moneyManager;
         private float _localRemainingPatience = 0f;
+        private float _patienceSyncTimer = 0f;
         private int _rewardPerUnit = 10;
 
         private void Awake()
@@ -147,15 +148,21 @@ namespace TruckOrder
             bool isServer = IsServerStarted || (!InstanceFinder.IsServerStarted && !InstanceFinder.IsClientStarted);
             if (isServer)
             {
-                // Server authoritative timer countdown
-                SyncedRemainingPatience.Value -= Time.deltaTime;
-                _localRemainingPatience = SyncedRemainingPatience.Value;
+                // Server authoritative timer countdown (throttle SyncVar ke setiap 1 detik untuk hemat bandwidth)
+                _localRemainingPatience -= Time.deltaTime;
+                _patienceSyncTimer += Time.deltaTime;
 
-                if (SyncedRemainingPatience.Value <= 0f)
+                if (_localRemainingPatience <= 0f)
                 {
-                    SyncedRemainingPatience.Value = 0f;
                     _localRemainingPatience = 0f;
+                    SyncedRemainingPatience.Value = 0f;
+                    _patienceSyncTimer = 0f;
                     FailActiveOrder();
+                }
+                else if (_patienceSyncTimer >= 1.0f)
+                {
+                    _patienceSyncTimer = 0f;
+                    SyncedRemainingPatience.Value = _localRemainingPatience;
                 }
             }
             else

@@ -56,7 +56,7 @@ namespace EdenFarm.Effects
         {
             if (target == null) return;
             target.DOKill(true);
-            target.DOPunchScale(Vector3.one * strength, duration, 6, 0.5f);
+            target.DOPunchScale(Vector3.one * strength, duration, 6, 0.5f).SetLink(target.gameObject);
         }
 
         /// <summary>
@@ -68,7 +68,7 @@ namespace EdenFarm.Effects
             target.DOKill(true);
             Vector3 originalScale = target.localScale;
             target.localScale = originalScale * 0.4f;
-            target.DOScale(originalScale, duration).SetEase(Ease.OutBack);
+            target.DOScale(originalScale, duration).SetEase(Ease.OutBack).SetLink(target.gameObject);
         }
 
         /// <summary>
@@ -352,7 +352,7 @@ namespace EdenFarm.Effects
             if (target != null)
             {
                 target.DOKill(true);
-                target.DOShakePosition(0.16f, new Vector3(0.06f, 0.03f, 0f), vibrato: 22, randomness: 90f, snapping: false, fadeOut: true);
+                target.DOShakePosition(0.16f, new Vector3(0.06f, 0.03f, 0f), vibrato: 22, randomness: 90f, snapping: false, fadeOut: true).SetLink(target.gameObject);
                 SpawnBurstParticles(target.position + new Vector3(0f, 0.25f, 0f), new Color(0.75f, 0.9f, 0.3f, 1f), count: 5, speed: 1.8f, size: 0.1f);
             }
         }
