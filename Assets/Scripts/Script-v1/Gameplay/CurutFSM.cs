@@ -70,6 +70,9 @@ public class CurutFSM : NetworkBehaviour, IDamageable, IWiggleTriggerSource
     [Tooltip("Kekuatan dorongan knockback saat terkena serangan.")]
     [SerializeField] private float knockbackForce = 1.2f;
 
+    [Tooltip("Jeda sebelum Curut dihapus setelah mati agar animasi death & efek hit selesai (detik).")]
+    [SerializeField] private float deathDespawnDelay = 0.55f;
+
     [Header("Sprite & Animasi (curutRun-Sheet)")]
     [Tooltip("Komponen SpriteRenderer curut. Jika kosong, akan dicari otomatis.")]
     [SerializeField] private SpriteRenderer spriteRenderer;
@@ -224,6 +227,7 @@ public class CurutFSM : NetworkBehaviour, IDamageable, IWiggleTriggerSource
                 spriteRenderer.sortingLayerName = sortingLayerName;
             }
             spriteRenderer.sortingOrder = sortingOrder;
+            spriteRenderer.spriteSortPoint = SpriteSortPoint.Pivot;
         }
     }
 
@@ -584,8 +588,10 @@ public class CurutFSM : NetworkBehaviour, IDamageable, IWiggleTriggerSource
         // 1. Integrasi Animator jika terpasang
         if (animator != null)
         {
-            animator.SetBool("IsRunning", currentState == CurutState.Run || currentState == CurutState.Flee);
-            animator.SetBool("IsAttacking", currentState == CurutState.AttackCrop);
+            bool isDead = IsDead;
+            animator.SetBool("IsDead", isDead);
+            animator.SetBool("IsRunning", !isDead && (currentState == CurutState.Run || currentState == CurutState.Flee));
+            animator.SetBool("IsAttacking", !isDead && currentState == CurutState.AttackCrop);
         }
 
         // 2. Animasi Frame Sprite Bawaan (Hanya aktif jika tidak menggunakan Animator Controller)
@@ -685,6 +691,11 @@ public class CurutFSM : NetworkBehaviour, IDamageable, IWiggleTriggerSource
     {
         if (!gameObject.activeInHierarchy || !enabled) return;
 
+        if (isFatal)
+        {
+            ApplyDeathVisualState();
+        }
+
         bool isLocalAttacker = attacker == null || attacker.IsOwner || (!IsServerStarted && !IsClientStarted);
         EdenFarm.Effects.GameEffects.PlayEnemyHitEffect(
             this,
@@ -696,14 +707,25 @@ public class CurutFSM : NetworkBehaviour, IDamageable, IWiggleTriggerSource
         );
     }
 
+    private void ApplyDeathVisualState()
+    {
+        var col = GetComponent<Collider2D>();
+        if (col != null) col.enabled = false;
+
+        if (animator != null)
+        {
+            animator.SetBool("IsDead", true);
+            animator.SetBool("IsRunning", false);
+            animator.SetBool("IsAttacking", false);
+        }
+    }
+
     private void HandleDeath()
     {
         Debug.Log($"<color=red>[Curut Death]</color> {curutName} telah dikalahkan (HP 0)! Despawning...");
 
-        var col = GetComponent<Collider2D>();
-        if (col != null) col.enabled = false;
-
-        StartCoroutine(DeathDespawnRoutine(0.24f));
+        ApplyDeathVisualState();
+        StartCoroutine(DeathDespawnRoutine(deathDespawnDelay));
     }
 
     private IEnumerator DeathDespawnRoutine(float delay)
