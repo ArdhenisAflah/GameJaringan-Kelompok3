@@ -180,6 +180,11 @@ namespace TruckOrder
 
         private void LateUpdate()
         {
+            if (_orderSystem == null)
+            {
+                BindOrderSystem();
+            }
+
             // Update posisi panel mengikuti posisi truk di dunia (World To Screen)
             if (panelRoot != null && panelRoot.activeSelf)
             {
@@ -329,16 +334,22 @@ namespace TruckOrder
 
         private static Sprite LoadOrderBoxSprite()
         {
+            Sprite resSprite = Resources.Load<Sprite>("UI/OrderBox");
+            if (resSprite != null) return resSprite;
+
 #if UNITY_EDITOR
             string boxPath = "Assets/SpriteSheet/Order Box.png";
-            return UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>(boxPath);
-#else
-            return null;
+            Sprite editorSprite = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>(boxPath);
+            if (editorSprite != null) return editorSprite;
 #endif
+            return CreateFallbackBoxSprite();
         }
 
         private static Sprite LoadPadiSprite()
         {
+            Sprite resSprite = Resources.Load<Sprite>("UI/PadiIcon");
+            if (resSprite != null) return resSprite;
+
 #if UNITY_EDITOR
             string path = "Assets/SpriteSheet/Padi_animated-Sheet.png";
             var assets = UnityEditor.AssetDatabase.LoadAllAssetsAtPath(path);
@@ -350,7 +361,39 @@ namespace TruckOrder
                 }
             }
 #endif
-            return null;
+            return CreateFallbackPadiSprite();
+        }
+
+        private static Sprite _fallbackBoxSprite;
+        private static Sprite CreateFallbackBoxSprite()
+        {
+            if (_fallbackBoxSprite != null) return _fallbackBoxSprite;
+            Texture2D tex = new Texture2D(16, 16);
+            Color border = new Color(0.45f, 0.30f, 0.16f, 1f);
+            Color fill = new Color(0.95f, 0.90f, 0.78f, 0.96f);
+            for (int y = 0; y < 16; y++)
+                for (int x = 0; x < 16; x++)
+                    tex.SetPixel(x, y, (x == 0 || x == 15 || y == 0 || y == 15) ? border : fill);
+            tex.filterMode = FilterMode.Point;
+            tex.Apply();
+            _fallbackBoxSprite = Sprite.Create(tex, new Rect(0, 0, 16, 16), new Vector2(0.5f, 0.5f), 16, 0, SpriteMeshType.FullRect, new Vector4(2, 2, 2, 2));
+            return _fallbackBoxSprite;
+        }
+
+        private static Sprite _fallbackPadiSprite;
+        private static Sprite CreateFallbackPadiSprite()
+        {
+            if (_fallbackPadiSprite != null) return _fallbackPadiSprite;
+            Texture2D tex = new Texture2D(16, 16);
+            Color clear = new Color(0, 0, 0, 0);
+            Color gold = new Color(0.95f, 0.82f, 0.22f, 1f);
+            for (int y = 0; y < 16; y++)
+                for (int x = 0; x < 16; x++)
+                    tex.SetPixel(x, y, (x >= 5 && x <= 10 && y >= 2 && y <= 13) ? gold : clear);
+            tex.filterMode = FilterMode.Point;
+            tex.Apply();
+            _fallbackPadiSprite = Sprite.Create(tex, new Rect(0, 0, 16, 16), new Vector2(0.5f, 0.5f), 16);
+            return _fallbackPadiSprite;
         }
 
         // ==========================================
