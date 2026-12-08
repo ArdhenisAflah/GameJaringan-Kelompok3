@@ -64,12 +64,13 @@ namespace SiloSystem
 
         private void EvaluateNearestSilo()
         {
-            var silos = FindObjectsOfType<SiloStorage>();
+            var silos = SiloStorage.ActiveSilos;
             SiloStorage closest = null;
             float minDistance = interactionDistance;
 
-            for (int i = 0; i < silos.Length; i++)
+            for (int i = 0; i < silos.Count; i++)
             {
+                if (silos[i] == null) continue;
                 float dist = Vector2.Distance(transform.position, silos[i].transform.position);
                 if (dist <= minDistance)
                 {

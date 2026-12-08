@@ -94,8 +94,8 @@ namespace EdenFarm.Effects
                 mr.sortingOrder = 120;
             }
 
-            go.transform.DOMoveY(go.transform.position.y + riseDistance, duration).SetEase(Ease.OutCubic);
-            tmp.DOFade(0f, duration).SetEase(Ease.InQuad).OnComplete(() =>
+            go.transform.DOMoveY(go.transform.position.y + riseDistance, duration).SetEase(Ease.OutCubic).SetLink(go);
+            tmp.DOFade(0f, duration).SetEase(Ease.InQuad).SetLink(go).OnComplete(() =>
             {
                 if (go != null) Object.Destroy(go);
             });
@@ -157,7 +157,7 @@ namespace EdenFarm.Effects
             target.DOKill(true);
             Vector2 finalPos = target.anchoredPosition;
             target.anchoredPosition = finalPos + new Vector2(0f, offsetY);
-            target.DOAnchorPos(finalPos, duration).SetEase(Ease.OutCubic).SetUpdate(true);
+            target.DOAnchorPos(finalPos, duration).SetEase(Ease.OutCubic).SetUpdate(true).SetLink(target.gameObject);
         }
 
         /// <summary>
@@ -171,7 +171,8 @@ namespace EdenFarm.Effects
             target.DOAnchorPosY(targetY, duration)
                 .SetEase(Ease.InOutSine)
                 .SetLoops(-1, LoopType.Yoyo)
-                .SetUpdate(true);
+                .SetUpdate(true)
+                .SetLink(target.gameObject);
         }
 
         /// <summary>

@@ -25,6 +25,13 @@ namespace TruckOrder
         [SerializeField] private Vector3 promptOffset = new Vector3(-1.2f, 0f, 0f);
 
         private bool _isPlayerInRange = false;
+        private PlayerInventory _cachedLocalPlayer;
+        private Utility.PlayerInput _cachedPlayerInput;
+        private float _nextPlayerLookupTime;
+        private bool _lastPromptHasValidCrop;
+        private int _lastPromptQty = -1;
+        private HarvestType _lastPromptNeededType;
+        private string _cachedPromptMessage;
 
         public event Action<bool> OnPlayerProximityChanged;
 
@@ -71,10 +78,9 @@ namespace TruckOrder
             {
                 UpdatePromptText(localPlayer);
 
-                var pInput = localPlayer.GetComponent<Utility.PlayerInput>();
-                if (pInput != null && !pInput.IsInputEnabled) return;
+                if (_cachedPlayerInput != null && !_cachedPlayerInput.IsInputEnabled) return;
 
-                bool interactPressed = pInput != null ? pInput.IsInteractPressed : Input.GetKeyDown(interactKey);
+                bool interactPressed = _cachedPlayerInput != null ? _cachedPlayerInput.IsInteractPressed : Input.GetKeyDown(interactKey);
                 if (interactPressed)
                 {
                     ExecuteInsert(localPlayer);
@@ -90,21 +96,27 @@ namespace TruckOrder
                 ? OrderSystem.Instance.ActiveOrder.ItemType
                 : HarvestType.Padi;
 
-            string msg;
-            if (player != null && player.HasItem && player.HeldType == neededType && player.IsHoldingCrop)
+            bool hasValidCrop = player != null && player.HasItem && player.HeldType == neededType && player.IsHoldingCrop;
+            int qty = player != null ? player.HeldQuantity : 0;
+
+            if (_cachedPromptMessage == null
+                || _lastPromptHasValidCrop != hasValidCrop
+                || _lastPromptQty != qty
+                || _lastPromptNeededType != neededType)
             {
-                msg = $"<color=#99FF80>[{interactKey}] Masukkan {neededType} ({player.HeldQuantity} di tangan)</color>";
-            }
-            else
-            {
-                msg = $"<color=#FFBF4D>Bawa {neededType} ke Truk</color>";
+                _lastPromptHasValidCrop = hasValidCrop;
+                _lastPromptQty = qty;
+                _lastPromptNeededType = neededType;
+                _cachedPromptMessage = hasValidCrop
+                    ? $"<color=#99FF80>[{interactKey}] Masukkan {neededType} ({qty} di tangan)</color>"
+                    : $"<color=#FFBF4D>Bawa {neededType} ke Truk</color>";
             }
 
             Transform target = (OrderSystem.Instance != null && OrderSystem.Instance.ActiveTruck != null)
                 ? OrderSystem.Instance.ActiveTruck.transform
                 : transform;
 
-            InteractPromptUI.Instance.ShowTruckPrompt(msg, target, promptOffset);
+            InteractPromptUI.Instance.ShowTruckPrompt(_cachedPromptMessage, target, promptOffset);
         }
 
         private void ExecuteInsert(PlayerInventory player)
@@ -144,18 +156,38 @@ namespace TruckOrder
 
         private PlayerInventory GetLocalPlayerInventory()
         {
+            if (_cachedLocalPlayer != null && _cachedLocalPlayer.isActiveAndEnabled)
+            {
+                return _cachedLocalPlayer;
+            }
+
+            if (Time.unscaledTime < _nextPlayerLookupTime)
+            {
+                return null;
+            }
+            _nextPlayerLookupTime = Time.unscaledTime + 0.5f;
+
             var players = FindObjectsOfType<PlayerInventory>();
             for (int i = 0; i < players.Length; i++)
             {
                 // Prioritaskan IsOwner jika dalam multiplayer FishNet
                 if (players[i].IsOwner)
                 {
-                    return players[i];
+                    _cachedLocalPlayer = players[i];
+                    _cachedPlayerInput = players[i].GetComponent<Utility.PlayerInput>();
+                    return _cachedLocalPlayer;
                 }
             }
 
             // Fallback untuk single-player / testing
-            return players.Length > 0 ? players[0] : null;
+            if (players.Length > 0)
+            {
+                _cachedLocalPlayer = players[0];
+                _cachedPlayerInput = players[0].GetComponent<Utility.PlayerInput>();
+                return _cachedLocalPlayer;
+            }
+
+            return null;
         }
 
         private void OnDrawGizmosSelected()

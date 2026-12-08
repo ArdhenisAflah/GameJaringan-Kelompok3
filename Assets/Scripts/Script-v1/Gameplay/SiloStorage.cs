@@ -18,6 +18,7 @@ namespace SiloSystem
     public class SiloStorage : NetworkBehaviour
     {
         public static SiloStorage Instance { get; private set; }
+        public static readonly List<SiloStorage> ActiveSilos = new List<SiloStorage>();
 
         [Header("Konfigurasi Silo")]
         [Tooltip("Nama identifikasi bangunan Silo.")]
@@ -59,6 +60,19 @@ namespace SiloSystem
 
         public string SiloName => siloName;
         public int MaxCapacity => maxCapacity;
+
+        private void OnEnable()
+        {
+            if (!ActiveSilos.Contains(this))
+            {
+                ActiveSilos.Add(this);
+            }
+        }
+
+        private void OnDisable()
+        {
+            ActiveSilos.Remove(this);
+        }
 
         private void Awake()
         {

@@ -52,12 +52,13 @@ namespace Farming
 
         private void EvaluateNearestSeedSource()
         {
-            var sources = FindObjectsOfType<SeedSource>();
+            var sources = SeedSource.ActiveSources;
             SeedSource closest = null;
             float minDistance = float.MaxValue;
 
-            for (int i = 0; i < sources.Length; i++)
+            for (int i = 0; i < sources.Count; i++)
             {
+                if (sources[i] == null) continue;
                 float dist = Vector2.Distance(transform.position, sources[i].transform.position);
                 if (dist <= sources[i].InteractionRadius && dist < minDistance)
                 {

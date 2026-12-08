@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using FishNet.Object;
 using FishNet.Connection;
@@ -39,7 +40,11 @@ namespace Farming
         [SerializeField] private bool showPrompt = true;
         [SerializeField] private Vector3 promptOffset = new Vector3(0f, 1.1f, 0f);
 
+        public static readonly List<SeedSource> ActiveSources = new List<SeedSource>();
+
         private bool _isLocalPlayerNear;
+        private PlayerInventory _cachedLocalPlayer;
+        private float _nextPlayerLookupTime;
 
         public HarvestType SeedType => seedType;
         public string SeedName => seedName;
@@ -48,8 +53,18 @@ namespace Farming
 
         public event Action<bool> OnPlayerProximityChanged;
 
+        private void OnEnable()
+        {
+            if (!ActiveSources.Contains(this))
+            {
+                ActiveSources.Add(this);
+            }
+        }
+
         private void OnDisable()
         {
+            ActiveSources.Remove(this);
+
             if (_isLocalPlayerNear)
             {
                 _isLocalPlayerNear = false;
@@ -64,25 +79,31 @@ namespace Farming
 
         private void CheckLocalPlayerProximity()
         {
-            // Cari karakter pemain lokal
-            GameObject localPlayer = null;
-            var players = FindObjectsOfType<PlayerInventory>();
-            for (int i = 0; i < players.Length; i++)
+            // Cache karakter pemain lokal agar tidak memanggil FindObjectsOfType tiap frame
+            if (_cachedLocalPlayer == null || !_cachedLocalPlayer.isActiveAndEnabled)
             {
-                if (players[i].IsOwner)
+                if (Time.unscaledTime >= _nextPlayerLookupTime)
                 {
-                    localPlayer = players[i].gameObject;
-                    break;
+                    _nextPlayerLookupTime = Time.unscaledTime + 0.5f;
+                    var players = FindObjectsOfType<PlayerInventory>();
+                    for (int i = 0; i < players.Length; i++)
+                    {
+                        if (players[i].IsOwner)
+                        {
+                            _cachedLocalPlayer = players[i];
+                            break;
+                        }
+                    }
                 }
             }
 
-            if (localPlayer == null)
+            if (_cachedLocalPlayer == null)
             {
                 if (_isLocalPlayerNear) SetPromptActive(false);
                 return;
             }
 
-            float dist = Vector2.Distance(transform.position, localPlayer.transform.position);
+            float dist = Vector2.Distance(transform.position, _cachedLocalPlayer.transform.position);
             bool isNear = dist <= interactionRadius;
 
             if (isNear != _isLocalPlayerNear)

@@ -254,7 +254,7 @@ MonoBehaviour:
   _teleportThreshold: 1
   _clientAuthoritative: 0
   _sendToOwner: 1
-  _interval: 1
+  _interval: 2
   _synchronizePosition: 1
   _positionSensitivity: 0.001
   _positionSnapping:
