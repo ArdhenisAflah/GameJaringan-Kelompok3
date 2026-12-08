@@ -34,6 +34,10 @@ namespace EdenFarm.Score.Gameplay
         public static event Action<SaveScoreResponseDTO> OnScoreSubmittedSuccess;
         public static event Action<string> OnScoreSubmittedFailed;
 
+        private OrderSystem _boundOrderSystem;
+        private GameManagement.GameStateManager _boundGameStateManager;
+        private bool _hasSubmittedThisMatch = false;
+
         private void Awake()
         {
             if (Instance == null)
@@ -49,27 +53,82 @@ namespace EdenFarm.Score.Gameplay
 
         private void Start()
         {
-            // Subscribe ke event OrderSystem jika ada di scene
-            if (OrderSystem.Instance != null)
+            BindOrderSystem();
+            BindGameStateManager();
+        }
+
+        private void Update()
+        {
+            if (_boundOrderSystem == null)
             {
-                OrderSystem.Instance.OnOrderCompleted += HandleOrderCompleted;
-                OrderSystem.Instance.OnOrderFailed += HandleOrderFailed;
-                OrderSystem.Instance.OnOrderProgressChanged += HandleOrderProgressChanged;
+                BindOrderSystem();
             }
 
-            OrderSystem.OnMoneyEarned += HandleMoneyEarned;
+            if (_boundGameStateManager == null)
+            {
+                BindGameStateManager();
+            }
         }
 
         private void OnDestroy()
         {
-            if (OrderSystem.Instance != null)
+            if (Instance == this)
             {
-                OrderSystem.Instance.OnOrderCompleted -= HandleOrderCompleted;
-                OrderSystem.Instance.OnOrderFailed -= HandleOrderFailed;
-                OrderSystem.Instance.OnOrderProgressChanged -= HandleOrderProgressChanged;
+                Instance = null;
             }
 
-            OrderSystem.OnMoneyEarned -= HandleMoneyEarned;
+            if (_boundOrderSystem != null)
+            {
+                _boundOrderSystem.OnOrderCompleted -= HandleOrderCompleted;
+                _boundOrderSystem.OnOrderFailed -= HandleOrderFailed;
+                _boundOrderSystem.OnOrderProgressChanged -= HandleOrderProgressChanged;
+                _boundOrderSystem = null;
+            }
+
+            if (_boundGameStateManager != null)
+            {
+                _boundGameStateManager.OnGameOverTriggered -= HandleGameOverTriggered;
+                _boundGameStateManager = null;
+            }
+        }
+
+        private void BindOrderSystem()
+        {
+            OrderSystem target = OrderSystem.Instance;
+            if (target == null)
+            {
+                target = FindObjectOfType<OrderSystem>();
+            }
+
+            if (target == null || target == _boundOrderSystem) return;
+
+            _boundOrderSystem = target;
+            _boundOrderSystem.OnOrderCompleted -= HandleOrderCompleted;
+            _boundOrderSystem.OnOrderCompleted += HandleOrderCompleted;
+            _boundOrderSystem.OnOrderFailed -= HandleOrderFailed;
+            _boundOrderSystem.OnOrderFailed += HandleOrderFailed;
+            _boundOrderSystem.OnOrderProgressChanged -= HandleOrderProgressChanged;
+            _boundOrderSystem.OnOrderProgressChanged += HandleOrderProgressChanged;
+        }
+
+        private void BindGameStateManager()
+        {
+            var target = GameManagement.GameStateManager.Instance;
+            if (target == null)
+            {
+                target = FindObjectOfType<GameManagement.GameStateManager>();
+            }
+
+            if (target == null || target == _boundGameStateManager) return;
+
+            _boundGameStateManager = target;
+            _boundGameStateManager.OnGameOverTriggered -= HandleGameOverTriggered;
+            _boundGameStateManager.OnGameOverTriggered += HandleGameOverTriggered;
+        }
+
+        private void HandleGameOverTriggered(GameManagement.GameOverReason reason)
+        {
+            SubmitMatchScore();
         }
 
         public void SetSessionId(string sessionId)
@@ -95,7 +154,8 @@ namespace EdenFarm.Score.Gameplay
         private void HandleOrderCompleted(Order order)
         {
             ordersCompleted++;
-            AddScore(100); // 100 poin bonus penyelesaian order truk
+            int orderReward = order != null ? order.TotalReward : 0;
+            AddScore(100 + orderReward); // 100 poin bonus + reward order (konsisten di Host & Client)
             Debug.Log($"<color=green>[MatchScoreTracker]</color> Order truk selesai! Total Order: {ordersCompleted}, Skor: {matchScore}");
         }
 
@@ -103,11 +163,6 @@ namespace EdenFarm.Score.Gameplay
         {
             ordersFailed++;
             Debug.Log($"<color=orange>[MatchScoreTracker]</color> Order gagal/kabur. Total Gagal: {ordersFailed}");
-        }
-
-        private void HandleMoneyEarned(int amount)
-        {
-            AddScore(amount);
         }
 
         public void AddScore(int amount)
@@ -123,6 +178,9 @@ namespace EdenFarm.Score.Gameplay
         /// </summary>
         public void SubmitMatchScore(Action<SaveScoreResponseDTO> onCustomSuccess = null, Action<string> onCustomFailure = null)
         {
+            if (_hasSubmittedThisMatch) return;
+            _hasSubmittedThisMatch = true;
+
             if (EdenFarm.Core.DevFallbackConfig.DisableDatabase)
             {
                 EdenFarm.Core.DevFallbackConfig.LogFallback("Database", $"DisableDatabase=true, skor match ({matchScore}) hanya disimpan secara lokal.");
@@ -182,6 +240,35 @@ namespace EdenFarm.Score.Gameplay
             {
                 GameObject go = new GameObject("ScoreNetworkClient");
                 go.AddComponent<ScoreNetworkClient>();
+            }
+        }
+
+        // ==========================================
+        // AUTO SCENE LOAD HOOK (GAMEPLAY)
+        // ==========================================
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        private static void InitSceneHook()
+        {
+            UnityEngine.SceneManagement.SceneManager.sceneLoaded -= OnSceneLoaded;
+            UnityEngine.SceneManagement.SceneManager.sceneLoaded += OnSceneLoaded;
+
+            EnsureTrackerInGameplay(UnityEngine.SceneManagement.SceneManager.GetActiveScene());
+        }
+
+        private static void OnSceneLoaded(UnityEngine.SceneManagement.Scene scene, UnityEngine.SceneManagement.LoadSceneMode mode)
+        {
+            EnsureTrackerInGameplay(scene);
+        }
+
+        private static void EnsureTrackerInGameplay(UnityEngine.SceneManagement.Scene scene)
+        {
+            if (scene.name != "Gameplay") return;
+
+            if (Instance == null && FindObjectOfType<MatchScoreTracker>() == null)
+            {
+                GameObject go = new GameObject("MatchScoreTracker");
+                go.AddComponent<MatchScoreTracker>();
+                Debug.Log("<color=cyan>[MatchScoreTracker]</color> Auto-created MatchScoreTracker in Gameplay.");
             }
         }
     }

@@ -79,12 +79,30 @@ namespace EdenFarm.Score.UI
             if (tabMyStatsButton != null) tabMyStatsButton.onClick.AddListener(ShowMyStatsTab);
             if (refreshButton != null) refreshButton.onClick.AddListener(RefreshCurrentTab);
 
+            EdenFarm.Score.Gameplay.MatchScoreTracker.OnScoreSubmittedSuccess -= HandleScoreSubmittedSuccess;
+            EdenFarm.Score.Gameplay.MatchScoreTracker.OnScoreSubmittedSuccess += HandleScoreSubmittedSuccess;
+
             // Buka tab default dan muat data dari API backend
             ShowLeaderboardTab();
             if (panelRoot != null)
             {
                 EdenFarm.Effects.GameEffects.PlaySlideIn(panelRoot.GetComponent<RectTransform>(), 650f, 0.5f);
             }
+        }
+
+        private void OnDestroy()
+        {
+            if (Instance == this)
+            {
+                Instance = null;
+            }
+
+            EdenFarm.Score.Gameplay.MatchScoreTracker.OnScoreSubmittedSuccess -= HandleScoreSubmittedSuccess;
+        }
+
+        private void HandleScoreSubmittedSuccess(SaveScoreResponseDTO response)
+        {
+            RefreshCurrentTab();
         }
 
         public void SetPanelVisible(bool visible)

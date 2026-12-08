@@ -39,6 +39,8 @@ namespace GameManagement.UI
         [SerializeField] private Sprite gameOverSprite;
         [SerializeField] private Sprite victorySprite;
 
+        private GameStateManager _boundGameStateManager;
+
         private void Awake()
         {
             if (Instance == null)
@@ -65,6 +67,14 @@ namespace GameManagement.UI
             BindGameStateManagerEvents();
         }
 
+        private void Update()
+        {
+            if (_boundGameStateManager == null)
+            {
+                BindGameStateManagerEvents();
+            }
+        }
+
         private void OnDestroy()
         {
             if (Instance == this)
@@ -80,26 +90,40 @@ namespace GameManagement.UI
         // ==========================================
         private void BindGameStateManagerEvents()
         {
-            if (GameStateManager.Instance != null)
-            {
-                GameStateManager.Instance.OnGameOverTriggered += HandleGameOverTriggered;
-                GameStateManager.Instance.OnVictoryTriggered += HandleVictoryTriggered;
-                GameStateManager.Instance.OnFailedOrderCountChanged += HandleFailedOrderCountChanged;
-                GameStateManager.Instance.OnShutdownCountdownTick += HandleShutdownCountdownTick;
+            GameStateManager target = GameStateManager.Instance != null
+                ? GameStateManager.Instance
+                : FindObjectOfType<GameStateManager>();
 
-                // Inisialisasi tampilan HUD awal
-                HandleFailedOrderCountChanged(GameStateManager.Instance.FailedOrderCount.Value, GameStateManager.Instance.MaxFailedOrders);
+            if (target == null || target == _boundGameStateManager) return;
+
+            _boundGameStateManager = target;
+            _boundGameStateManager.OnGameOverTriggered -= HandleGameOverTriggered;
+            _boundGameStateManager.OnGameOverTriggered += HandleGameOverTriggered;
+            _boundGameStateManager.OnVictoryTriggered -= HandleVictoryTriggered;
+            _boundGameStateManager.OnVictoryTriggered += HandleVictoryTriggered;
+            _boundGameStateManager.OnFailedOrderCountChanged -= HandleFailedOrderCountChanged;
+            _boundGameStateManager.OnFailedOrderCountChanged += HandleFailedOrderCountChanged;
+            _boundGameStateManager.OnShutdownCountdownTick -= HandleShutdownCountdownTick;
+            _boundGameStateManager.OnShutdownCountdownTick += HandleShutdownCountdownTick;
+
+            // Inisialisasi tampilan HUD awal
+            HandleFailedOrderCountChanged(_boundGameStateManager.FailedOrderCount.Value, _boundGameStateManager.MaxFailedOrders);
+
+            if (_boundGameStateManager.IsGameOver)
+            {
+                HandleGameOverTriggered(GameOverReason.FailedOrdersExceeded);
             }
         }
 
         private void UnbindGameStateManagerEvents()
         {
-            if (GameStateManager.Instance != null)
+            if (_boundGameStateManager != null)
             {
-                GameStateManager.Instance.OnGameOverTriggered -= HandleGameOverTriggered;
-                GameStateManager.Instance.OnVictoryTriggered -= HandleVictoryTriggered;
-                GameStateManager.Instance.OnFailedOrderCountChanged -= HandleFailedOrderCountChanged;
-                GameStateManager.Instance.OnShutdownCountdownTick -= HandleShutdownCountdownTick;
+                _boundGameStateManager.OnGameOverTriggered -= HandleGameOverTriggered;
+                _boundGameStateManager.OnVictoryTriggered -= HandleVictoryTriggered;
+                _boundGameStateManager.OnFailedOrderCountChanged -= HandleFailedOrderCountChanged;
+                _boundGameStateManager.OnShutdownCountdownTick -= HandleShutdownCountdownTick;
+                _boundGameStateManager = null;
             }
         }
 
